@@ -9,6 +9,7 @@ import { storageLocal, isAllEmpty } from "@pureadmin/utils";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 import LaySidebarItem from "../lay-sidebar/components/SidebarItem.vue";
 import LaySidebarFullScreen from "../lay-sidebar/components/SidebarFullScreen.vue";
+import LaySidebarScreenLink from "./components/SidebarScreenLink.vue";
 
 import { IconLogout, IconSetting } from "@/utils/kkIcons";
 
@@ -74,6 +75,8 @@ onMounted(() => {
       <LaySearch id="header-search" />
       <!-- 全屏 -->
       <LaySidebarFullScreen id="full-screen" />
+      <!-- 数据大屏 -->
+      <LaySidebarScreenLink id="screen-link" />
       <!-- 消息通知 -->
       <LayNotice id="header-notice" />
       <!-- 退出登录 -->

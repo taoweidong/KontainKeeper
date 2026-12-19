@@ -34,7 +34,8 @@
   }
 
   .set-icon,
-  .fullscreen-icon {
+  .fullscreen-icon,
+  .screen-icon {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -452,6 +453,8 @@
       .search-container,
       /* 全屏 */
       .fullscreen-icon,
+      /* 数据大屏 */
+      .screen-icon,
       /* 消息通知 */
       .dropdown-badge,
       /* 用户名 */
@@ -622,6 +625,8 @@ body[layout="vertical"] {
   .search-container,
   /* 全屏 */
   .fullscreen-icon,
+  /* 数据大屏 */
+  .screen-icon,
   /* 消息通知 */
   .dropdown-badge,
   /* 用户名 */

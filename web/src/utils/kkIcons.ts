@@ -73,6 +73,9 @@ import IconSetting from "~icons/ri/settings-3-line";
 import IconSave from "~icons/ep/check";
 import IconBell from "~icons/ep/bell";
 
+// 数据大屏（导航栏入口，三处布局的右侧工具区）
+import IconScreen from "~icons/ep/data-board";
+
 export {
   IconHost,
   IconMetal,
@@ -118,6 +121,7 @@ export {
   IconSetting,
   IconSave,
   IconBell,
+  IconScreen,
   REGISTERED_MENU_ICONS
 };
 

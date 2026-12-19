@@ -30,6 +30,17 @@ export default [
       showLink: false
     }
   },
+  // 数据大屏：独立全屏页，不套 Layout（与 /login 同为顶级路由）。守卫只校验
+  // 登录态；会话过期时 logOut 带 redirect 回到这里，重新登录后自动回到大屏。
+  {
+    path: "/screen",
+    name: "Screen",
+    component: () => import("@/views/screen/index.vue"),
+    meta: {
+      title: "数据大屏",
+      showLink: false
+    }
+  },
   {
     path: "/redirect",
     component: Layout,
