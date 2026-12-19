@@ -28,6 +28,7 @@ import {
   IconTrend
 } from "@/utils/kkIcons";
 import {
+  HOST_TYPE_LABEL,
   ageText,
   downloadBlob,
   errText,
@@ -60,12 +61,10 @@ import { usePolls, useSeq } from "@/utils/kkPoll";
  *   `getKeyList` 静默丢弃缺 label 的列（勾选列与「最近心跳」列原来都没有）。
  */
 
-/** host_type 是 Agent 自报的虚拟化形态；空值 = v3 老 Agent 没上报这一项 */
-export const HOST_TYPE_LABEL: Record<string, string> = {
-  metal: "物理机",
-  vm: "虚拟机",
-  container: "容器"
-};
+/** host_type 是 Agent 自报的虚拟化形态；空值 = v3 老 Agent 没上报这一项。
+ *  定义收口到 utils/kk（数据大屏共用同一份映射）；此处保留导出，
+ *  既有 import 路径与回归锁不变。 */
+export { HOST_TYPE_LABEL };
 
 /** 计量条填充收口到 utils/kk（QR1120-W15：detail 磁盘进度条共用同一份
  *  QR29-W5 防护）。此处保留导出，既有 import 路径与回归锁不变。 */

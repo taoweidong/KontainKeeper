@@ -196,6 +196,16 @@ export function argvText(raw: unknown): string {
   return "-";
 }
 
+/** host_type 是 Agent 自报的虚拟化形态；空值 = v3 老 Agent 没上报这一项。
+ *  原定义在 monitor 的 hook 里；数据大屏的类型构成与选中主机身份块也要这份映射，
+ *  收口到这里（monitor 保留 re-export，导入路径与回归锁不变，同 fillPct 的
+ *  QR1120-W15 做法）。 */
+export const HOST_TYPE_LABEL: Record<string, string> = {
+  metal: "物理机",
+  vm: "虚拟机",
+  container: "容器"
+};
+
 /** 离线要把服务端记的原因说出来：updating 是设计内的自更新窗口，不是故障，
  *  运维看到它不该去重启 Agent（B6 的语义此前在 UI 上完全丢失）。
  *  取值集合只有 online / updating / LWT 空，其余一律按「离线」呈现。 */
