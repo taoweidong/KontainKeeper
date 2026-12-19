@@ -1,0 +1,1 @@
+const t={line:"#22D3EE",lineAlt:"#5B8CFF",alert:"#FF5A5A",textDim:"#8B9BB4",axisLine:"#1E3048",splitLine:"#142238"},i=["#0B2A3A","#0E4256","#11637A","#158AA0","#1BB8CC","#22D3EE"],e={text:t.textDim,axisLine:t.axisLine,splitLine:t.splitLine,tooltipBg:"#0F1D33",tooltipBorder:"#1E3A55",alert:t.alert,line:t.line,lineAlt:t.lineAlt};export{i as L,e as S};
