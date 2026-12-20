@@ -5,17 +5,17 @@ description: 运行 KontainKeeper 真实环境全流程 E2E（WSL 真 Broker + 3
 
 # KontainKeeper 真实环境 E2E
 
-一条命令跑完 32 条端到端用例（API 13 / UI 8 / UPG 6 / RES 5），**全程无 mock**：
+一条命令跑完 35 条端到端用例（API 13 / UI 11 / UPG 6 / RES 5），**全程无 mock**：
 WSL 内真 Mosquitto + 3 台真 `kk-agent`，Windows 侧真 `kk-server` + 独立 SQLite，
 Playwright 驱动真 Chromium 操作真实页面。
 
-完整运行手册（拓扑理由、前置条件、参数、32 条用例明细、踩过的坑与对策、排障）
+完整运行手册（拓扑理由、前置条件、参数、35 条用例明细、踩过的坑与对策、排障）
 在 `docs/e2e-real-env.md`——**动手前先读它**，尤其 §4 编排顺序与 §7 已知坑。
 
 ## 什么时候用
 
 - 用户要求「跑一遍 E2E / 全流程验证 / 真实环境验证」
-- 改了协议、Agent 传输/自更新、命令或采集链路、前端七个业务页中任意一处
+- 改了协议、Agent 传输/自更新、命令或采集链路、前端业务页（含系统管理五页与数据大屏）中任意一处
 - 排障：某条 E2E 用例红了，要先判断是功能缺陷还是环境问题
 
 ## 什么时候不用
@@ -47,7 +47,7 @@ Playwright 驱动真 Chromium 操作真实页面。
 .venv/Scripts/python.exe -u -m scripts.e2e.run
 ```
 
-判定：退出码 `0` = 32 条全 PASS 且无环境级故障；`1` = 有失败或环境故障；`2` = `--only` 模块名非法。
+判定：退出码 `0` = 35 条全 PASS 且无环境级故障；`1` = 有失败或环境故障；`2` = `--only` 模块名非法。
 
 ## 产出在哪
 
@@ -70,7 +70,7 @@ artifacts-e2e/<run_id>/kk-e2e.db|agent_assets|server.log|web-build.log
 | `setup.py` | Stack：WSL 保活、Broker/服务端/Agent 的起停与 preflight |
 | `core.py` | 底座：HTTP、WSL 命令、`Env`、用例登记、等待原语 |
 | `api_cases.py` | API-01..13（纯 HTTP） |
-| `ui_cases.py` | UI-01..08（Playwright） |
+| `ui_cases.py` | UI-01..11（Playwright） |
 | `upgrade_cases.py` | UPG-01..06（二进制级真自更新） |
 | `resilience_cases.py` | RES-01..05（真 kill/真重启） |
 | `report.py` | 同时落 JSON 与 Markdown |

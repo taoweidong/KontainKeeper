@@ -27,5 +27,7 @@
 - E2E 历史快照：`e2e-real-env-test-2026-09-13.md`
 - 设计源头：`superpowers/specs/*`、`superpowers/plans/*`
 
-> 文档与代码冲突时，以代码与 `git` 历史为准。最新特性口径：QR1124 动态 IP 白名单、
-> QR1125 Phase 0 HTTP/SSE 双通道、QR1126 PG18 调优。
+> 文档与代码冲突时，以代码与 `git` 历史为准。最新特性口径：QR1124 动态 IP 白名单（DB `kk_ip_rules`）、
+> QR1125 Phase 0 HTTP/SSE 双通道 + QR1128-S11 命令离线队列写侧接线（下发失败转 queued，SSE 建连/上线补投）、
+> QR1126 PG18 调优、QR1129/1131 前端布局与数据大屏（`/#/screen`）；质量基线：全仓 pytest 733 条
+> （agent 287 + server 446，无 Broker 时 skip 5）、前端 vitest 55 文件 559 条、真环境 E2E 35 条。

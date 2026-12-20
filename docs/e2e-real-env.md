@@ -93,7 +93,7 @@ WSL 侧（默认 `Ubuntu-22.04`，可用 `--distro` 换）：
 
 失败语义：**单条用例失败不中断**（报告要一次看全）；只有环境级故障（preflight 硬项、栈起不来、机队超时）才中止，并把栈写进报告而不是只留 traceback。
 
-## 5. 用例清单（32 条）
+## 5. 用例清单（35 条）
 
 ### API（13）— 后端全链路，纯 HTTP
 
@@ -113,7 +113,7 @@ WSL 侧（默认 `Ubuntu-22.04`，可用 `--distro` 换）：
 | API-12 | **文件提取**：四类 CSV 导出（BOM + 中文文件名 + 落盘）+ 上限/必填校验 |
 | API-13 | 系统统计：主机数 / 心跳明细行数 / Broker 连接 / 命令积压 |
 
-### UI（8）— Playwright 真实页面
+### UI（11）— Playwright 真实页面
 
 | 编号 | 覆盖 |
 | --- | --- |
@@ -125,6 +125,9 @@ WSL 侧（默认 `Ubuntu-22.04`，可用 `--distro` 换）：
 | UI-06 | 审计日志：严重度圆点 / 关键字 / 导出 CSV |
 | UI-07 | 系统统计：链路状态与计数器 |
 | UI-08 | **版本与更新**：空态 / 上传校验 / 回滚禁用 |
+| UI-09 | 布局完整性（QR1129）：逐页访问 10 个业务路由，每页恰好 1 个 `app-wrapper`、`matched` 深度 2、内容左留白 ≤16px |
+| UI-10 | 稀疏页撑满（QR1131）：用户/角色/白名单页卡-页脚缝 ≤24px；统计页双栏高差 ≤4px |
+| UI-11 | 次要文本可读性（QR1131-W4）：总览页 `.kk-sub` 对比度 ≥4.5（WCAG AA） |
 
 ### UPG（6）— 真实自更新（二进制级）
 
@@ -199,16 +202,8 @@ Agent 侧日志在 WSL 的 `$HOME/kk-e2e/logs/<host>.log`（`KK_LOG`），Broker
 
 ## 9. 与单元测试门禁的关系
 
-E2E **不替代** AGENTS.md 的提交门禁。提交前仍必须：
-
-```bash
-# 后端：failures/errors = 0，skipped 恰好 5（无 Broker 时）
-.venv/Scripts/python.exe -m pytest agent/tests server/tests -q --junitxml=test-results.xml
-.venv/Scripts/python.exe -c "import xml.etree.ElementTree as ET; s=ET.parse('test-results.xml').getroot().find('testsuite'); print({k: s.get(k) for k in ('tests','failures','errors','skipped')})"
-rm -f test-results.xml
-
-# 前端
-cd web && pnpm typecheck && pnpm test
-```
+E2E **不替代** AGENTS.md 的提交门禁。提交前仍必须跑唯一入口 `bash scripts/quality_gate.sh`
+（等价手工命令：`pytest agent/tests server/tests --junitxml=…` 解析 `tests/failures/errors/skipped`，
+`skipped > 5` 判红；前端 `pnpm typecheck && pnpm test`）：
 
 E2E 的定位是**端到端功能的最终裁决**：单测锁语义、E2E 锁「真实组件拼起来还能不能干活」。

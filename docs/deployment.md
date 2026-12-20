@@ -218,8 +218,9 @@ uv run kk-server                            # 监听 0.0.0.0:8443
 | `KK_UPDATE_HMAC_KEY` | 自更新清单 HMAC 密钥（QR-P0-1）。配了它：上传时对二进制本体算 HMAC 写入清单 `sig`，推送帧与 `/agent/latest` 都携带；**必须与 Agent 侧同名键一致**。不配则 Agent 推送路径默认拒绝未签名更新（除非 Agent 配 `KK_UPDATE_ALLOW_UNSIGNED=1`），见 §9.2.1 | `""` |
 | `KK_UPDATE_MODE` | 自更新策略（D2.1）：`manual`（默认）下 `/agent/latest` 恒答「无需升级」，升级走管理界面「版本与更新」页选机推送；`auto` 恢复自动——Agent 按 `KK_UPDATE_INTERVAL` 轮询拉齐 + 桥接对落后主机自动推送 | `manual` |
 | `KK_UPDATE_QUEUE_TTL` | 升级推送离线队列的保留时长（秒，下限 3600） | `604800`（7 天） |
-| `KK_CMD_QUEUE_TTL` | QR1125：SSE 通道命令离线队列（`commands.status='queued'`）保留时长（秒，下限 3600），超期由 `sweep_queued_command_timeouts` 收敛；与在途命令的 timeout+slack 清扫互不干扰 | `86400`（24h） |
-| `KK_LOG` | 服务端日志文件路径；留空 = 只写 stdout（docker 采集） | `""` |
+| `KK_CMD_QUEUE_TTL` | QR1125/QR1128-S11：命令离线队列（`commands.status='queued'`，下发失败即入队，SSE 建连/主机上线补投）保留时长（秒，下限 3600），超期由 `sweep_queued_command_timeouts` 收敛；与在途命令的 timeout+slack 清扫互不干扰 | `86400`（24h） |
+| `KK_DROP_PROTO_V3` | 设 `1/true` 关闭 v3 兼容窗口（只接受 `PROTO_VER=4` 帧）；关前必须确认 `proto_v3_received` 已归零（系统统计计数/`/api/system/stats`） | 关闭 |
+| `KK_LOG` | 服务端日志文件路径；留空 = 只写 stdout（docker 采集；设了则额外落文件 `20MB × 10` + gzip） | `""` |
 | `KK_LOG_LEVEL` | 日志级别 | `INFO` |
 | `KK_LOG_JSON` | 设 `1` 输出 JSON Lines（接日志采集端时打开） | 关闭 |
 | `KK_AGENT_BIN_DIR` | Agent 二进制资产目录（自更新上传/回滚的存放位置） | `agent_assets` |
@@ -591,19 +592,29 @@ KK_ADVERTISE_IP=10.0.0.15 /opt/kk-agent mqtt://broker.ops.example.com:1883
 | 变量 | 说明 | 默认 |
 |---|---|---|
 | `KK_SERVER` | Broker 地址（`mqtt://` / `mqtts://`，**不含凭据**） | 必填 |
+| `KK_MQTT_USERNAME` / `KK_MQTT_PASSWORD` | Broker 鉴权（启用 MQTT 鉴权加固时与服务端同名配置） | 空 |
+| `KK_CLIENT_ID` | MQTT client_id 前缀（实际 `{值}-{host}`） | `kk` |
+| `KK_KEEPALIVE` | MQTT 保活（秒，下限 10） | `60` |
+| `KK_TLS_CA` / `KK_TLS_INSECURE` | Broker TLS CA / 跳过校验 | 空 |
 | `KK_ADVERTISE_IP` | 自报出口 IP 覆盖（多网卡 / NAT 下用） | 自动探测 |
 | `KK_HOST_NAME` | 主机标识（旧名 `KK_POD_NAME` 兼容） | hostname |
+| `KK_IMAGE` | 上报的镜像标识（可选） | 空 |
 | `KK_TOPIC_PREFIX` | 主题前缀，须与服务端一致；含通配符 `+`/`#` 启动即拒（QR29-A11） | `kk/v1` |
 | `KK_INTERVAL` | 心跳/采集间隔（秒，下限 1） | `60` |
 | `KK_DISK_PATHS` | 采集挂载点（逗号分隔；空 = 自动发现全部物理挂载点） | 自动发现 |
+| `KK_TOP_N` | proc Top N 进程数（1–50） | `5` |
 | `KK_HB_ITEMS` | 心跳采集项（白名单子集；千进程主机可去掉 `proc` 降负载） | 全部 8 项 |
 | `KK_PLUGIN_DIR` | 自定义采集插件目录 | `/opt/kk-agent/plugins` |
 | `KK_PLUGIN_TIMEOUT` | 插件 `collect()` 超时（秒），超时隔离至重载 | `5` |
-| `KK_ALLOW_SHELL` | 允许 `use_shell` 管道模式 | `1` |
-| `KK_MAX_OUT_MB` | 单命令输出上限 | `4` |
+| `KK_ALLOW_SHELL` | 允许 `use_shell` 管道模式（置 `0` 关闭） | `1` |
+| `KK_MAX_OUT_MB` | 单命令输出上限（MB，≥1） | `4` |
+| `KK_MAX_WORKERS` | 命令执行线程池上限（1–64） | `8` |
 | `KK_MAX_QUEUED` | 离线 out-queue 上限（≈64KB/块，128 块 ≈8MB 驻留预算） | `128` |
-| `KK_UPDATE_URL` | 管理 API 基址（自更新用，未配则跳过自更新） | 空 |
+| `KK_LOG` | Agent 日志文件（loguru 独占轮转，1MB×2 份）；留空只写 stderr | `""` |
+| `KK_LOG_LEVEL` | 日志级别 | `INFO` |
+| `KK_UPDATE_URL` | 管理 API 基址（Agent 轮询自更新用；未配则轮询路径跳过） | 空 |
 | `KK_UPDATE_INTERVAL` | 版本轮询间隔（秒，≥30） | `300` |
+| `KK_UPDATE_INSECURE` | 下载跳过 TLS 证书校验（不推荐） | 关闭 |
 | `KK_UPDATE_DISABLED` | 设 `1/true` 关闭自更新。**同时关掉轮询与推送两条路**（QR-P0-1）：推送式升级命令会收到 `update_disabled` 回执 | 关闭 |
 | `KK_UPDATE_ALLOW_UNSIGNED` | 设 `1/true` 放行**未签名**的推送更新（QR-P0-1 逃生口）。默认拒绝：未配 `KK_UPDATE_HMAC_KEY` 时，任何能连 Broker 的客户端都能向 cmd 主题发推送更新帧。仅建议内网可信部署显式开启；轮询路径不受影响 | 关闭 |
 | `KK_UPDATE_HMAC_KEY` | 与服务端同名键配同一密钥：推送更新强制验签（对二进制本体的 HMAC，QR-P0-1）。配了它未签名的清单同样被拒 | 空 |
@@ -668,7 +679,7 @@ cd agent && bash build/build_binary.sh
 TOKEN=$(curl -s -X POST https://kk-server.ops.example.com/api/login \
   -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"<口令>"}' | jq -r .token)
-curl -H "Authorization: Bearer $TOKEN" -F "version=0.2.0" \
+curl -H "Authorization: Bearer $TOKEN" -F "version=0.4.0" \
      -F "file=@dist/kk-agent" \
      https://kk-server.ops.example.com/api/system/agent
 ```
@@ -745,9 +756,10 @@ kk-server 可水平扩容，唯一硬性要求：**每实例 `KK_MQTT_CLIENT_ID`
 ## 11. 日常运维
 
 - **日志**：kk-server 与 Mosquitto 均打到容器 stdout，`docker logs -f` 或接入
-  采集器；Agent 日志在主机容器内 `/var/log/kk-agent.log`（>1MB 自动轮转一份）。
+  采集器（compose 已设 `max-size: 50m / max-file: 5`）；Agent 日志在主机容器内 `/var/log/kk-agent.log`
+  （loguru 文件 sink 负责轮转，1MB 一轮、保留 2 份历史；supervisor 输出走 `KK_SUPERVISOR_LOG`，不写同一文件）。
 - **存储治理**：服务端 janitor 每 5 分钟自动清理过期指标/命令/审计，无需人工收缩。
-- **观测**：`GET /api/system/stats`（需管理员 token）返回主机/命令/存储/Broker
+- **观测**：`GET /api/system/stats`（需登录 token）返回主机/命令/存储/Broker
   四组统计；`GET /api/health` 适合探活。
 - **审计**：登录、命令下发、黑名单拦截全量留痕，管理界面「审计日志」页可查。
 

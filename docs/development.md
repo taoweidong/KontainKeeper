@@ -27,8 +27,9 @@ server/src/kk_server/  models/(store,tables,version + 域 Mixin：auth/audit/com
                        main.py(create_app 工厂，python -m kk_server 运行)
 web/src/               api/(业务 API 层) / views/(业务页 + system/{user,role,menu,ipwhitelist,iprejects} 系统管理五页) / router/modules/(只剩隐藏 Root 记账容器)
 proto/messages.md      双端通信协议契约（v4 MQTT + §8 HTTP/SSE 绑定），改协议必读
-scripts/               build.sh(管理镜像) / install.sh(非容器主机 systemd 安装) / mqtt_e2e.py(Broker 冒烟) / bench_agent.py / loadtest.py
-docker/mosquitto/      匿名 Broker 配置（mosquitto.conf，开发/生产同源）+ 自建 Broker 镜像说明
+scripts/               build.sh(管理镜像) / install.sh(非容器主机 systemd 安装) / quality_gate.sh(唯一门禁) /
+                       mqtt_e2e.py(Broker 冒烟) / db_smoke.py(真库冒烟) / bench_agent.py / loadtest.py / e2e/(真环境 E2E)
+docker/mosquitto/      匿名 Broker 配置（mosquitto.conf，开发/生产同源）+ 可选鉴权加固（mosquitto-secure.conf + auth/）+ 自建 Broker 镜像说明
 ```
 
 ## 1. 前置条件
@@ -239,7 +240,7 @@ def collect():
 ## 7. 测试
 
 ```bash
-# 全量（700+ 条，以 pytest 汇总为准；唯一门禁入口 bash scripts/quality_gate.sh）
+# 全量 733 条（agent 287 + server 446，以 pytest 汇总为准；唯一门禁入口 bash scripts/quality_gate.sh）
 .venv/Scripts/python.exe -m pytest agent/tests server/tests -q
 # 分包
 .venv/Scripts/python.exe -m pytest agent/tests -q      # Agent 单测
@@ -315,14 +316,15 @@ cd agent && bash build/build_binary.sh   # 产出 agent/dist/kk-agent（Windows 
 ## 10. 提交前检查清单
 
 ```bash
+bash scripts/quality_gate.sh          # 唯一门禁入口：后端 pytest（junitxml 计 failures/errors=0、skipped≤5）+ 前端 typecheck/test
+# 分包手工等价
 .venv/Scripts/python.exe -m pytest agent/tests server/tests -q   # 全绿（无 Broker 时仅 5 条集成用例 skip）
-cd web && pnpm typecheck && pnpm build                          # 前端通过
+cd web && pnpm typecheck && pnpm test && pnpm build              # 前端通过（产物需同步）
 ```
 
-- [ ] 后端全量测试通过
-- [ ] 前端 typecheck + build 通过
+- [ ] `bash scripts/quality_gate.sh` 全绿（后端全量测试通过 + 前端 typecheck/test 通过）
+- [ ] 改过前端则 `pnpm build` 通过且产物已同步 `server/src/kk_server/web/`
 - [ ] 改过协议则 §9.2 四件套齐了
-- [ ] 改过前端则产物已同步 `server/src/kk_server/web/`
 - [ ] 提交信息符合 §9.4
 
 ---

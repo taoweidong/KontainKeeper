@@ -19,17 +19,28 @@ docker build -f docker/broker/Dockerfile -t kk-broker:latest .
 `mosquitto.conf` 同时用于开发与生产（`docker-compose.yml` / `docker-compose.prod.yml`
 均挂载它）：**匿名开放、无 ACL**——Agent 零凭据接入，只需知道 Broker 地址。
 
-## v3 安全模型（内网可信 + 服务端白名单）
+## v3/v4 安全模型（内网可信 + 服务端白名单）
 
 - **Broker 匿名开放**：Agent 不再维护任何凭据（无 password_file / aclfile /
   逐主机账号），部署复杂度降到最低。
 - **接入管控上收到 kk-server**：Agent 上行帧（status / hb / result）统一携带
-  自报 `ip`，由服务端 `KK_AGENT_IPS` 白名单校验（IP / CIDR 混合列表），
-  白名单外的上报全部拒绝并审计（`ip_rejected`）。
-- **REST 侧自更新接口**（`/api/system/agent/latest|download`）同样按请求源 IP
-  校验该白名单。
+  自报 `ip`，由服务端白名单校验（IP / CIDR 混合列表；QR1124 起运行时真相是 DB
+  `kk_ip_rules`，「系统管理 → IP 白名单」界面配置即时生效，`KK_AGENT_IPS` 退为
+  启动种子），白名单外的上报全部拒绝并审计（`ip_rejected`），按 IP 聚落 `kk_ip_rejects`。
+- **REST 侧自更新/ingest/SSE 接口**（`/api/system/agent/latest|download`、
+  `/api/v1/ingest/*`、`/api/v1/commands/stream`）按请求**真实 TCP 源 IP** 校验同一白名单。
 - **status retain 持久化**：`persistence true` + `mosquitto-data` 卷，Broker
   重启后在线视图无需等一轮心跳/LWT。
+
+### 可选：Broker 层鉴权加固（安全评审 P0）
+
+需要 Broker 层硬边界时叠加 `docker/docker-compose.secure-mqtt.yml`：
+`docker/mosquitto/mosquitto-secure.conf` + `docker/mosquitto/auth/{passwd,aclfile}`。
+双端配同一套 `KK_MQTT_USERNAME` / `KK_MQTT_PASSWORD`：
+
+- `kk-server` 账号对 `<前缀>/#` 读写（默认 `kk/v1/#`）；
+- `kk-agent` 账号只可写 `status`/`hb`/`result`、只可读 `cmd`；
+- 改 `KK_TOPIC_PREFIX` 时必须同步改 `aclfile` 的主题行（默认匿名配置则无需同步）。
 
 ## 边界说明（必读）
 
@@ -38,4 +49,5 @@ docker build -f docker/broker/Dockerfile -t kk-broker:latest .
   可信环境，不适合不可信网络。
 - 匿名 Broker 下**网络层隔离是唯一不可伪造的边界**：请用防火墙 / 安全组
   限制 1883 端口的可达范围，只放行服务端与被管理主机所在的网段。
-- 主题前缀默认 `kk/v1`；若改了 `KK_TOPIC_PREFIX`，只需双端一致（无 ACL 需要同步）。
+- 主题前缀默认 `kk/v1`；若改了 `KK_TOPIC_PREFIX`，默认匿名配置只需双端一致；
+  启用 `secure-mqtt` 加固时还须同步 `docker/mosquitto/auth/aclfile` 中的主题行。

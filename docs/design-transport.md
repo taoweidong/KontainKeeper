@@ -1,6 +1,6 @@
 # 上报/采集机制轻量级 redesign 设计文档（QR1125）
 
-> 状态：**Phase 0 已实施**（QR1125-S1..S4 + SSE 断连 shield 修复，服务端双通道并存，门禁 714 全绿）；Phase 1–3 待评审推进。
+> 状态：**Phase 0 已实施**（QR1125-S1..S4 + SSE 断连 shield 修复 + QR1128-S11 写侧 queued 接线，服务端双通道并存，门禁 733 全绿 skipped=5）；Phase 1–3 待评审推进。
 > 整体估 2–3 人周，分 4 阶段独立可灰度可回滚。
 >
 > **Phase 0 实施安全裁决**（探索 ~55 个 bridge 测试锁后定，偏离本文原稿处均已落地为更稳妥形态）：
@@ -102,10 +102,11 @@ for row in rows:
 
 **commands 状态机**（`models/_store_commands.py` + `controllers/commands.py`）：
 - `create_commands_batch`（:27-45）：id `c-<hex12>`、batch `b-<hex16>`，初始 `status="pending"`。
-- **status 实际取值（修正：commands 无 queued、服务端从不写 failed）**：`pending`（建行）→ `sent`
-  （mark_sent_batch :161-179，语义=已交给 Broker）→ `running`（append_result）→ `done`（**rc=-3 也落 done + truncated=1**，:234-236）；
-  `timeout`（sweep_command_timeouts :246-258，扫 pending/sent/running）；`lost`（cleanup 把超 1h 仍 sent/running 盖 lost，_store_maintenance.py:80-83）。
-  **`queued`/`failed` 只属于 updates 表**（tables.py:156-157）。前端 kk.ts:138-144 映射 failed/queued 是防御性遗留。
+- **status 实际取值（编写时现状；QR1128-S11 起写侧 queued 已接线）**：`pending`（建行）→ `queued`（下发失败，等重连补投）
+  或 `sent`（mark_sent_batch / mark_queued_commands_sent 刷计时）→ `running`（append_result）→ `done`
+  （**rc=-3 也落 done + truncated=1**，:234-236）；`timeout`（sweep_command_timeouts :246-258 扫 pending/sent/running，
+  queued 走独立 sweep_queued_command_timeouts）；`lost`（cleanup 把超 1h 仍 sent/running 盖 lost，_store_maintenance.py:80-83）。
+  服务端从不写 `failed`（`failed` 只属于 updates 表，tables.py:156-157）；前端 kk.ts 的状态词表是防御性超集。
 - `append_result`（:181-244）：base64 SQL 拼接 `out_b64 + chunk`（:220）；**last_seq CASE 严格水位**（:227-232，绑规整 int，QR1120-S8）；out_tail 镜像列随块维护。
 - `dispatch_command`（mqtt_bridge.py:543-577）：paho 非阻塞 publish（:563-564），`rc in (SUCCESS, NO_CONN)` 算成功（:569）；
   控制器先批量建行再逐条发布 + mark_sent_batch（commands.py:139-145）。
@@ -124,7 +125,7 @@ for row in rows:
 `refresh_agent_ips`（deps.py:57-69，原子替换 bridge.agent_ips + app.state.agent_ips 两处）。
 
 **REST 入口**：`create_app` 工厂（main.py:32-122），lifespan 顺序 setup→ensure_admin→seed_ip_rules→ensure_whitelist→refresh_agent_ips→bridge.start（:55-85）；
-**无 WS 入口**（agent_ws.py/hub.py 已删，controllers/__init__.py:1）；路由清单 health/auth/containers/commands/exporting/audit/stats/rbac/ipwhitelist/agent_update（__init__.py:7-17）。
+**无 WS 入口**（agent_ws.py/hub.py 已删，controllers/__init__.py:1）；编写时路由清单 health/auth/containers/commands/exporting/audit/stats/rbac/ipwhitelist/agent_update（__init__.py:8-20；Phase 0 追加的 ingest/commands_stream 见 §6）。
 
 ### 2.3 协议 v4（`proto/messages.md`）
 
@@ -151,7 +152,7 @@ web 展示 broker 状态：stats.py:27-32 `connected=bridge.connected.is_set()`�
 |---|---|---|---|
 | 离线判定（异常掉线） | Broker LWT（transport.py:189-191） | sweep mark_stale_offline max(3*hb,180)（_store_hosts.py:468-479）+ 优雅 stop 主动 offline（transport.py:250-272）+ updating 120s 宽限 | **低**：SSE 断连回调秒级置 offline + sweep 双保险 |
 | 上线真相 | Broker retained status | set_online 落库 + **心跳回置 online**（_store_hosts.py:301-307）+ online_set 同口径宽限 | **低**：DB 已是真相源，retained 只是回放缓存 |
-| **命令离线排队 + 补投** | **Broker 持久会话 + QoS1**（clean_session=False） | commands **无 queued/无补投**；但 **updates 域已有完整先例**（queued + flush_queued_upgrades + 7d TTL） | **中**：泛化 updates 模板到 commands（§5.2），是唯一需要新建的补偿 |
+| **命令离线排队 + 补投** | **Broker 持久会话 + QoS1**（clean_session=False） | 编写时 commands **无 queued/无补投**（updates 域已有完整先例 queued + flush_queued_upgrades + 7d TTL）；QR1128-S11 起已接线：下发失败 → `mark_command_queued`，SSE 建连 / status online → `flush_queued` 补投 | **中**：泛化 updates 模板到 commands（§5.2），是唯一需要新建的补偿 |
 | 重连退避 | 双端 paho 1→60s 倍增（无抖动） | 应用层 hb ±10% / 更新 ±20% 抖动 | **低**：Agent 自写退避 + Full 抖动（业界标准） |
 | 至少一次幂等 | Broker QoS1 重投 | Agent LRU DEDUP_MAX=512 + 服务端 last_seq 水位 + per-cid 锁 + 更新终态幂等 | **低**：补偿层已建成，传输换了仍复用 |
 | 半开连接 | MQTT keepalive Broker 强断 | record_hb 回置 online + mark_stale_offline 兜底 | **低**：SSE ping 15s + 读超时纪律 |
@@ -361,7 +362,9 @@ GET /api/v1/commands/stream?host=<host>      Accept: text/event-stream
   控制器最小接线（保留 bridge None→503）+ main 装配 sse_hub/janitor sweep_dead。
 - 计数器 ingest_status/hb/result 经 bridge._bump（调用点在新模块，扫描锁不受影响）；前端动态兜底渲染。
 - proto/messages.md 增 §8 HTTP/SSE 传输绑定 + 修两处漂移（§7 尺寸预检、§3.3 rc=-3 落 done+truncated）。
-- 测试：test_command_queue.py(7) + test_ingest.py(11) + test_sse_channel.py(13，含取消上下文断连离线回归锁)，门禁 714 全绿 skipped=5。
+- S1 补充（QR1128-S11）：写侧接线——`POST /api/commands` 经 `get_downlink` 下发，失败即 `mark_command_queued`（返回 `status: queued`）；
+  SSE 建连（`commands_stream`）与 `_on_status` online 分支均调 `flush_queued`（先 `mark_queued_commands_sent` 再推，SSE 优先/MQTT 兜底）。
+- 测试：test_command_queue.py(7) + test_ingest.py(11) + test_sse_channel.py(13，含取消上下文断连离线回归锁)，全仓 733 条（agent 287 + server 446）门禁全绿 skipped=5。
 - **留后续**：独立 FrameProcessor 抽取（无 MQTT 独立运行，Phase 0.5）；Last-Event-ID 精确回放 sent 未 ACK 命令
   （Phase 0 续传以 DB queued flush 为准）；前端 COUNTER_META 正式收录 + broker 语义重映射（Phase 2）。
 

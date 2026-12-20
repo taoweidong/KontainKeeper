@@ -256,10 +256,11 @@ cpu, mem, disk, disk_io, net, proc, user, sys
 
 **命令排队**：MQTT 通道下 Agent 离线时命令由 Broker 持久会话排队（QoS1），重连自动补投。
 服务端**不保留** `pending_for` 补发逻辑（已删），`mark_sent_batch` 语义即「已发布到 Broker」。
-QR1125 Phase 0 起另有 **DB 命令离线队列**（`commands.status='queued'`）服务 SSE 通道：下发时
-主机离线 → queued，SSE 重连由 `flush_queued_commands` 补投（先转 sent 刷计时再推），超
-`KK_CMD_QUEUE_TTL`（默认 24h）由 `sweep_queued_command_timeouts` 收敛——泛化 updates 队列先例，
-与在途命令的 `timeout+slack` 清扫互不干扰（见 §8）。
+QR1125 Phase 0 起另有 **DB 命令离线队列**（`commands.status='queued'`）：`POST /api/commands`
+经 `get_downlink` 逐台下发的失败即落 queued（QR1128-S11 写侧接线，SSE/MQTT 兜底均适用）；
+SSE 建连或主机 status online 时由 `flush_queued` 补投（先 `mark_queued_commands_sent` 刷计时再推，
+SSE 优先/MQTT 兜底），超 `KK_CMD_QUEUE_TTL`（默认 24h）由 `sweep_queued_command_timeouts` 收敛
+——泛化 updates 队列先例，与在途命令的 `timeout+slack` 清扫互不干扰（见 §8）。
 
 ## 5. Agent 自更新 REST 接口
 

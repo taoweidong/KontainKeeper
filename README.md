@@ -110,12 +110,12 @@ agent/                   kk-agent 客户端（独立 UV 项目，编译为单文
   build/                 PyInstaller 编译脚本
   deploy/                容器叠加片段 + entrypoint-wrapper
 server/                  服务端（独立 UV 项目，FastAPI）
-  src/kk_server/         服务端源码；web/ 为 Vue3 构建产物（随包打包）
+  src/kk_server/         服务端源码（models/services/controllers/web）；web/ 为 Vue3 构建产物（随包打包）
   tests/                 Server 单元测试 + 端到端集成
-  Dockerfile             生产镜像
+docker/                  镜像与编排：Dockerfile（服务端）/ broker/（kk-broker）/ mosquitto/ / offline/ / docker-compose*.yml
 web/                     Vue3 前端（独立 pnpm 工程，pure-admin-thin 底座）
-  src/api/               业务 API 层（containers/commands/audit/system/rbac/exporting 等）
-  src/views/             业务页（host/monitor、host/detail、host/trend、host/update、command/shell、command/collect、audit、system）+ 系统管理三页（system/user、role、menu）
+  src/api/               业务 API 层（containers/commands/audit/system/rbac/exporting/ipwhitelist/agent 等）
+  src/views/             业务页（host/monitor、host/detail、host/trend、host/update、command/shell、command/collect、audit、system）+ 系统管理五页（system/user、role、menu、ipwhitelist、iprejects）+ 数据大屏 screen + welcome
 proto/                   双端通信协议契约（v4：匿名 Broker + IP 白名单）
 scripts/                 构建与部署脚本
 deploy/                  Agent systemd 单元（非容器主机安装，配 scripts/install.sh 使用）
@@ -158,7 +158,7 @@ docker run -d --name mosquitto -p 1883:1883 \
 .venv/Scripts/python.exe -m kk_server      # 或 uv run kk-server
 #   浏览器打开 http://127.0.0.1:8443 → 登录管理界面（默认 admin/admin123）
 
-# 2. 启动一个 Agent（任意目录；v3 零凭据，只需服务端地址）
+# 2. 启动一个 Agent（任意目录；v4 匿名接入零凭据，只需 Broker 地址）
 KK_SERVER=mqtt://127.0.0.1:1883 \
 KK_HOST_NAME=demo-host KK_INTERVAL=5 uv run kk-agent
 
@@ -184,7 +184,7 @@ docker compose -f docker/docker-compose.prod.yml --env-file .env up -d --build
 - **前端零部署**：构建产物已随包提交，由服务端 8443 端口直接托管；只有改过
   `web/` 前端代码才需重建同步（见部署指南 §5）。
 - **主机侧**：用 `scripts/build.sh` 把 Agent 叠加进 vscode-server 镜像，
-  Agent 零凭据，无需注入任何令牌（见部署指南 §7）。
+  Agent 匿名接入零凭据，无需注入任何令牌（见部署指南 §7）。
 - **离线部署**：内网无网场景用 `docker/offline/pack.sh` 打 tar 包，`docker/docker-compose.offline.yml`
   + `docker/offline/load.sh` 导入本地镜像启动（见 `docker/offline/README.md`）。
 - **TLS 硬约束**：管理界面必须前置 TLS 终结的反向代理，切勿让管理员令牌明文
@@ -221,11 +221,13 @@ curl -H "Authorization: Bearer <ADMIN_TOKEN>" \
 - **主机总览**：在线状态、CPU/内存/磁盘摘要、多选批量下发（10s 轮询）
 - **主机详情**：ECharts 指标曲线、使用趋势、磁盘/网卡/进程/登录用户、最近命令（30s 轮询）
 - **命令中心**：采集面板（勾选指标项 × 主机）+ 命令面板（argv 数组 / cmdline 双模）、
-  历史列表与输出查看（5s 轮询）
+  历史列表与输出查看（自适应 3s/10s 轮询）
+- **数据大屏**：`/#/screen` 独立全屏页（不套 Layout，需登录；纯前端聚合既有只读接口，10s/60s 轮询）
 - **版本与更新**：Agent 版本台账、上传/回滚待分发二进制、选机批量升级
 - **审计日志**：登录、命令下发、黑名单拦截全量留痕
 - **系统统计**：`GET /api/system/stats` 返回主机/命令/存储/Broker 四组可观测数据
-- **系统管理**：用户 / 角色 / 菜单管理（RBAC，仅管理员角色可见）
+- **系统管理**：用户 / 角色 / 菜单 / IP 白名单 / 拦截记录五页（RBAC，仅管理员角色可见）
+- **离线与接入管控**：`KK_AGENT_IPS` 白名单外上报被拒并落 `kk_ip_rejects`（界面配置即时生效）
 
 ## 测试
 
@@ -233,7 +235,7 @@ curl -H "Authorization: Bearer <ADMIN_TOKEN>" \
 uv sync --all-packages
 .venv/Scripts/python.exe -m pytest agent/tests -q     # Agent 单元测试
 .venv/Scripts/python.exe -m pytest server/tests -q    # Server 单测 + 端到端集成
-.venv/Scripts/python.exe -m pytest agent/tests server/tests -q   # 全量 540 条（以 pytest 汇总为准）：Broker 可达时全 passed；不可达时仅 5 条集成用例 skipped
+.venv/Scripts/python.exe -m pytest agent/tests server/tests -q   # 全量 733 条（agent 287 + server 446，以 pytest 汇总为准）：Broker 可达时全 passed；不可达时仅 5 条集成用例 skipped
 
 cd web && pnpm typecheck && pnpm build                # 前端类型检查与构建
 ```
@@ -262,7 +264,7 @@ cd web && pnpm typecheck && pnpm build                # 前端类型检查与构
 ## 参与贡献
 
 欢迎以 Issue / Pull Request 参与。开发环境搭建见[开发环境搭建指南](docs/development.md)，
-其 §10 为提交前检查清单（后端全量测试 + 前端 typecheck/build + 协议四件套同步）。
+其 §10 为提交前检查清单（`bash scripts/quality_gate.sh` 全绿 + 协议四件套同步）。
 重大改动建议先对照 [实现路线图 v3](docs/completion-plan-mqtt.md) 与
 [架构评审](docs/architecture-review.md)，避免与已落地的设计决策冲突。
 

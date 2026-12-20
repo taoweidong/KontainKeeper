@@ -11,7 +11,7 @@
 ```
 ┌──────────────────────── 管理端（独立部署） ────────────────────────┐
 │  Web UI (Vue3 + Element Plus + ECharts)                          │
-│        │ REST（轮询：总览 10s / 详情 30s / 命令中心 5s）             │
+│        │ REST（轮询：总览 10s / 详情 30s / 命令中心自适应 3s·10s / 大屏 10s·60s）│
 │  kk-server (FastAPI)                                             │
 │   ├─ REST API：主机列表 / 指标 / 命令下发 / 结果 / 审计 / stats      │
 │   ├─ MqttBridge：无状态桥接（订阅 hb/status/result，发布 cmd）       │
@@ -192,9 +192,9 @@ kk_server/
 底座 pure-admin-thin v6.2.0）。业务页：主机总览（默认 10s 轮询 + 多选批量）、
 主机详情与使用趋势（ECharts 曲线 + 磁盘/网卡/进程/登录用户，30s）、命令中心
 （采集面板 + 命令面板，历史**自适应轮询：有未终态 3s / 全终态 10s**）、审计日志、
-系统统计（system，/api/system/stats 可观测）、版本与更新（host/update，批量升级入口），
+系统统计（system，/api/system/stats 可观测）、版本与更新（host/update，批量升级入口）、首页 welcome，
 以及系统管理五页（system/{user,role,menu,ipwhitelist,iprejects}：用户 / 角色 / 菜单 /
-IP 白名单 / 拦截记录，RBAC，后两页 QR1124 admin-only）。逐页按钮级说明见[项目手册 §5](manual.md#5-详细使用手册web-界面)。
+IP 白名单 / 拦截记录，RBAC，后两页 QR1124 admin-only）、独立全屏数据大屏（`/#/screen`，不套 Layout，需登录，纯前端聚合既有只读接口）。逐页按钮级说明见[项目手册 §5](manual.md#5-详细使用手册web-界面)。
 
 构建产物同步到 `server/src/kk_server/web/`，`kk-server` 单端口托管全栈，
 也可独立 nginx 反代。菜单**完全由数据库下发**（2026-10-31 RBAC 二阶段）：
@@ -208,9 +208,12 @@ KontainKeeper/
 ├── README.md
 ├── docs/
 │   ├── design.md                  # 本文档
+│   ├── design-transport.md        # QR1125 传输 redesign（HTTP/SSE 双通道）
+│   ├── manual.md                  # 项目手册（综合指南）
 │   ├── deployment.md              # 生产部署指南
 │   ├── development.md             # 开发环境搭建
 │   ├── ci-jenkins.md              # CI/CD 流水线说明
+│   ├── e2e-real-env.md            # 真环境 E2E 运行手册
 │   ├── completion-plan-mqtt.md    # 执行路线图与缺陷账本
 │   └── architecture-review.md     # 代码评审记录
 ├── agent/                         # kk-agent（独立 UV 项目）

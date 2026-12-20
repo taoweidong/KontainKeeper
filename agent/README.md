@@ -18,24 +18,25 @@ KontainKeeper 的**主机端 Agent**（客户端）。常驻在目标主机（�
 ## 架构
 
 Agent 采用**单线程事件循环 + 一次性 daemon 工作线程**模型。MQTT socket 只由
-paho 的后台网络线程触碰，业务结果统一回主线程：
+paho 的后台网络线程触碰；采集/命令/插件在一次性 daemon 线程跑，结果由工作线程
+**直接经 paho 发帧**（paho 发布线程安全，不回主线程）：
 
 ```
                  ┌─────────────────────────────┐
   Broker 消息 ──▶ │  main.run() 主循环（单线程）  │
                  │  · 调度（monotonic 时钟）     │
                  │  · 心跳 / 自更新定时          │
-                 │  · 统一收帧、统一发帧          │
+                 │  · 收帧回调（只做轻量分发）    │
                  └───────────┬─────────────────┘
-                             │ queue.Queue
+                             │ 派发一次性 daemon 线程
                  ┌───────────▼─────────────────┐
                  │  一次性 daemon 工作线程        │
                  │  · collector 采集心跳指标      │
                  │  · executor 执行命令           │
                  │  · plugin_loader 采集插件      │
-                 │  结果投递回队列，不碰 socket    │
-                 └─────────────────────────────┘
-                             │
+                 │  结果直接经 paho 发布（线程安全）│
+                 └───────────┬─────────────────┘
+                             │ transport.publish
                  ┌───────────▼─────────────────┐
                  │  paho-mqtt 后台网络线程        │
                  │  · 连接 / 重连退避 / 保活      │
@@ -47,15 +48,17 @@ paho 的后台网络线程触碰，业务结果统一回主线程：
 
 | 模块 | 职责 |
 |---|---|
-| `config.py` | 全部配置来自 `KK_*` 环境变量（`load()` 解析） |
+| `config.py` | 全部配置来自 `KK_*` 环境变量（`load()` 解析；`AGENT_VER = "0.3.0"`、`PROTO_VER = 4`） |
 | `__main__.py` | 入口，`python -m kk_agent` 调用 `main.run()` |
 | `main.py` | 主循环：调度、心跳/更新定时、命令分发、结果分块回传 |
-| `transport.py` | MQTT 传输（paho）：LWT、QoS 分级、重连、离线队列 |
+| `transport.py` | MQTT 传输（paho）：LWT、QoS 分级、重连、离线队列（`MAX_CMD_BYTES=64KB`、`MAX_QUEUED=128`） |
 | `collector.py` | psutil 采集，含 `collect_items()` 按项采集（8 项） |
-| `executor.py` | 命令执行：exec 数组（**不经 shell**）、限时、输出封顶 |
-| `plugin_loader.py` | 热加载 `plugins/` 下 `*.py`（按 mtime 比较，失败隔离） |
-| `updater.py` | 自更新：拉清单 / 下载 / SHA256 校验 / 原子替换 / `os.execv` |
-| `logutil.py` | 日志工具（可输出到文件或 stdout） |
+| `executor.py` | 命令执行：argv 数组直 exec，`use_shell` 经 `sh -c`（受 `KK_ALLOW_SHELL` 控制）、限时、输出封顶、进程树回收（POSIX `killpg` / Windows `taskkill /F /T`） |
+| `hostinfo.py` | v4 status 帧元信息生产者：`env`（`os/kernel/arch/virt/in_container/runtime/hostname/ips`）、`group`、`labels`、`caps`（`ips` 取非回环 IPv4 最多 8 个） |
+| `plugin_loader.py` | 热加载 `plugins/` 下 `*.py`（按 mtime 比较，失败隔离；`MAX_OUTPUT_BYTES=64KB`） |
+| `updater.py` | 自更新：拉清单 / 下载 / SHA256 校验 / 原子替换 / `os.execv`；`announce_update()` 发 `reason=updating` 并等 PUBACK |
+| `logutil.py` | loguru 适配层（`get_logger`，stderr sink + 可选文件 sink，轮转 `1MB` 保留 2 份，`diagnose=False`） |
+| `_util.py` | 内部小工具 |
 | `plugins/` | 自定义采集插件目录（`plugins/README.md` 说明写法） |
 
 > `ws.py` / `conn.py`（自研 WebSocket）已随协议 v2 删除。
@@ -85,7 +88,7 @@ paho 的后台网络线程触碰，业务结果统一回主线程：
 
 ```bash
 cd agent
-uv run kk-agent mqtt://127.0.0.1:1883      # 最简形态：位置参数 = 服务端地址（v3 零凭据）
+uv run kk-agent mqtt://127.0.0.1:1883      # 最简形态：位置参数 = Broker 地址（v4 匿名接入零凭据）
 # 或用环境变量：
 KK_SERVER=mqtt://127.0.0.1:1883 \
 KK_HOST_NAME=demo-host KK_INTERVAL=5 uv run kk-agent
@@ -114,9 +117,13 @@ cd agent
 | 变量 | 说明 | 默认值 |
 |---|---|---|
 | `KK_SERVER` | Broker 地址（`mqtt://` / `mqtts://`，**不含凭据**；也可作位置参数传入） | 必填 |
-| `KK_ADVERTISE_IP` | 自报出口 IP 覆盖（默认 UDP connect 自动探测；服务端按 `KK_AGENT_IPS` 白名单校验） | 自动探测 |
-| `KK_HOST_NAME` | 主机标识（旧名 `KK_POD_NAME` 兼容） | 主机名 |
-| `KK_TOPIC_PREFIX` | 主题前缀，与服务端一致 | `kk/v1` |
+| `KK_MQTT_USERNAME` / `KK_MQTT_PASSWORD` | Broker 鉴权（启用 MQTT 鉴权时，与服务端同名配置） | 空 |
+| `KK_ADVERTISE_IP` | 自报出口 IP 覆盖（默认 UDP connect 自动探测；服务端按白名单校验） | 自动探测 |
+| `KK_HOST_NAME` | 主机标识（旧名 `KK_POD_NAME` 兼容；只允许字母数字与 `. _ -`） | 主机名 |
+| `KK_IMAGE` | 上报的镜像名（可选） | `""` |
+| `KK_GROUP` | 机队分组（v4，单值，≤64 字符） | `""` |
+| `KK_LABELS` | 机队标签（v4，`k=v,k2=v2`；key ≤64、value ≤128） | `{}` |
+| `KK_TOPIC_PREFIX` | 主题前缀，与服务端一致（不得含 `+`/`#`） | `kk/v1` |
 | `KK_KEEPALIVE` | MQTT 保活（秒，下限 10） | `60` |
 | `KK_TLS_CA` / `KK_TLS_INSECURE` | TLS 配置 | 空 |
 | `KK_CLIENT_ID` | MQTT client_id | `kk` |
@@ -125,21 +132,21 @@ cd agent
 | `KK_HB_ITEMS` | 心跳采集项精简（逗号分隔，取值同 collect 白名单；空=全采 8 项） | `""` |
 | `KK_TOP_N` | procs_top 进程数上限（1–50） | `5` |
 | `KK_PLUGIN_DIR` | 自定义采集插件目录 | `<包>/plugins` |
-| `KK_PLUGIN_TIMEOUT` | 插件 collect 超时（秒），超时隔离到重载为止 | `5` |
+| `KK_PLUGIN_TIMEOUT` | 插件 collect 超时（秒，≥1），超时隔离到重载为止 | `5` |
 | `KK_MAX_WORKERS` | 命令执行线程池上限（1–64） | `8` |
-| `KK_FS_ROOT` | 采集根（测试可指向伪造树） | `/` |
-| `KK_ALLOW_SHELL` | 允许 `use_shell` 管道模式 | `1` |
-| `KK_MAX_OUT_MB` | 单条命令输出上限（MB） | `4` |
+| `KK_ALLOW_SHELL` | 允许 `use_shell` 管道模式（置 `0` 彻底关闭） | `1` |
+| `KK_MAX_OUT_MB` | 单条命令输出上限（MB，≥1） | `4` |
 | `KK_MAX_QUEUED` | 离线 out-queue 上限（QoS1 帧）。预算 ≈64KB/块 × 该值 ≈8MB，超出后失败终态改走 QoS0 强发 | `128` |
-| `KK_LOG` | Agent 日志文件，留空则只输出到 stderr。**轮转与保留由 Agent 自身管理**（A7.4）；勿把 Agent 的 stdout/stderr 重定向到同一路径，否则一个文件两个写入者 | `""` |
+| `KK_LOG` | Agent 日志文件，留空则只输出到 stderr。**轮转与保留由 Agent 自身管理**（A7.4，loguru 1MB×2 份）；勿把 Agent 的 stdout/stderr 重定向到同一路径，否则一个文件两个写入者 | `""` |
 | `KK_LOG_LEVEL` | 日志级别 | `INFO` |
-| `KK_IMAGE` | 上报的镜像名（可选） | `""` |
 | `KK_UPDATE_URL` | 自更新地址（覆盖从服务端推断的 base） | `""` |
 | `KK_UPDATE_INTERVAL` | 自更新检查间隔（秒，下限 30） | `300` |
 | `KK_UPDATE_DISABLED` | 置 `1/true/yes/on` 关闭自更新 | `""` |
 | `KK_UPDATE_INSECURE` | 置 `1/...` 关闭证书校验（**不推荐**） | `""` |
-| `KK_UPDATE_HMAC_KEY` / `KK_UPDATE_REQUIRE_SIG` | 自更新 HMAC 校验 | 空 |
-| `KK_AGENT_BIN` | 自更新时替换的二进制路径 | 当前可执行文件 |
+| `KK_UPDATE_HMAC_KEY` | 自更新 HMAC-SHA256 校验密钥（与服务端 `KK_UPDATE_HMAC_KEY` 一致） | 空 |
+| `KK_UPDATE_REQUIRE_SIG` | 强制要求清单带签名 | 空 |
+| `KK_UPDATE_ALLOW_UNSIGNED` | 未配 key 时放行未签名的**推送**清单（内网可信部署显式开启；HTTP 轮询路径不受此键影响） | 空 |
+| `KK_AGENT_BIN` | 自更新时替换的二进制路径（缺省 = 不自替换） | 当前可执行文件 |
 
 ## 部署
 
@@ -150,15 +157,16 @@ cd agent
 ## 测试
 
 ```bash
-cd agent
-uv run pytest tests -q    # 101 项：MQTT 传输 / psutil 采集 / 执行 / 插件 / 自更新 / 主循环链路
+.venv/Scripts/python.exe -m pytest agent/tests -q    # 287 项：MQTT 传输 / psutil 采集 / 执行 / 插件 / 主机信息 / 自更新 / 主循环链路
 ```
+
+> 在仓库根跑统一用 `.venv/Scripts/python.exe`（`uv run pytest` 在仓库根可能尝试下载 Python 3.12 而失败）。
 
 ## 约束（重要）
 
-- **MQTT socket 只允许 paho 网络线程触碰**：工作（采集/命令/插件）必须在一次性 daemon 线程跑，
-  结果经队列回主线程发帧。
+- **MQTT socket 只允许 paho 网络线程触碰**：主循环是单线程事件循环，采集/命令/插件在一次性
+  daemon 线程跑，结果由工作线程直接经 paho 发布（paho 发布线程安全）；回调里不做阻塞操作。
 - **结果必须收敛**：任一分块发送失败要补发 `rc=-3` 失败终态，绝不让服务端那行命令停在 `running`。
 - **依赖限于 psutil + paho-mqtt**（均为成熟 BSD/EPL 组件）。新增第三方依赖前先确认
   能否编译进单文件二进制、以及 RSS 增量是否可接受。
-- 协议版本 `PROTO_VER = 3` 见 `config.py`，与服务端必须一致（见 `proto/messages.md`）。
+- 协议版本 `PROTO_VER = 4` 见 `config.py`，与服务端必须一致（兼容窗口 `ACCEPT_PROTO_VERS=(3, 4)` 见 `proto/messages.md`）。

@@ -502,7 +502,7 @@ def collect() -> dict:
 **主机 / 指标**（登录）
 | 方法 路径 | 用途 |
 |---|---|
-| GET `/api/containers` | 列表 `view=summary/full` + 筛选 `group/host_type/online/proto_ver/keyword/alert/sort/order` + `limit/offset` |
+| GET `/api/containers` | 列表 `view=summary/full` + 筛选 `group/host_type/docker_unhealthy/online/proto_ver/keyword/alert/sort/order` + `limit/offset` |
 | GET `/api/containers/{pod}` | 详情 + 最近 20 条命令 |
 | GET `/api/containers/{pod}/metrics` | 指标序列 `hours`（1–2160；≤24h raw，>24h hourly） |
 | PUT `/api/containers/{pod}/limits` | 单机告警上限 `{mem_limit?,disk_limit?}`（1–100 或 null） |
@@ -564,8 +564,9 @@ def collect() -> dict:
   帧格式与兼容窗口见 [`../proto/messages.md`](../proto/messages.md)。
 - **HTTP/SSE**（§8 of proto）：上行 ingest 复用 bridge 处理器；下行 SSE 事件 `id:<命令id>\ndata:<cmd帧>`；
   下行路由 `get_downlink` SSE 优先/MQTT 兜底（**升级帧 Phase 0 仍走 MQTT**）。
-- **命令离线排队**：MQTT 走 Broker 持久会话；SSE 走 DB `commands.status='queued'` + 重连 flush（`KK_CMD_QUEUE_TTL`）。
-  > 注：Phase 0 REST 下发对离线主机仍建 pending 走 MQTT；queued 命令机制为 Phase 1 httpsse Agent 备好。升级台账 queued 早已生产使用。
+- **命令离线排队**：POST `/api/commands` 经 `get_downlink` 逐台下发（SSE 优先/MQTT 兜底），下发失败即落
+  `commands.status='queued'`（QR1128-S11）；SSE 建连或 status online 时由 `flush_queued`（先 `mark_queued_commands_sent` 再推）补投；
+  超 `KK_CMD_QUEUE_TTL` 由 `sweep_queued_command_timeouts` 收敛为 `timeout`。升级台账 queued 独立（`KK_UPDATE_QUEUE_TTL`）。
 
 ---
 
@@ -649,7 +650,7 @@ def collect() -> dict:
 
 ### 9.5 真环境验证
 
-[`e2e-real-env.md`](e2e-real-env.md)（WSL + 真 Broker + 真 Agent + Playwright，32 条用例）；
+[`e2e-real-env.md`](e2e-real-env.md)（WSL + 真 Broker + 真 Agent + Playwright，35 条用例：API 13 / UI 11 / UPG 6 / RES 5）；
 `scripts/mqtt_e2e.py`（Broker 语义冒烟）、`scripts/db_smoke.py`（真库方言 + PG18 catalog 回读）、`scripts/bench_agent.py`（RSS 基线）。
 
 ---
@@ -679,7 +680,7 @@ def collect() -> dict:
 | Broker | Mosquitto MQTT 消息中间件 |
 | 桥接 / MqttBridge | 服务端 MQTT 无状态桥（消息路由到 DB / 命令发布到主题） |
 | ingest / SSE | QR1125 HTTP 上行 / Server-Sent Events 下行通道 |
-| queued | 离线排队态（升级台账生产使用；命令 queued 为 Phase 1 备好） |
+| queued | 离线排队态（升级台账与命令均可落 queued，由重连/建连补投 + TTL 清扫） |
 | LWT | MQTT 遗嘱消息（Agent 异常掉线自动发 offline） |
 | retain | MQTT 保留消息（status 上线真相回放） |
 | RBAC | 基于角色的菜单授权（权限只控菜单） |
