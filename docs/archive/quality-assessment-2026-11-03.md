@@ -1,5 +1,8 @@
 # KontainKeeper 全量质量评估报告与分阶段优化方案(2026-11-03)
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 评估范围:`agent/src/kk_agent`(2355 行)、`server/src/kk_server`(4971 行)、`web/src` 业务代码(约 1.08 万行)。
 方法:四路并行深审(后端/Agent/前端/测试覆盖)+ 关键发现逐条人工交叉验证(所有 P1/P2 均已核实到行)。
 基线(改动前实测):后端 pytest **491 条,0 失败/0 错误/恰好 5 条 Broker 集成 skipped**;前端 typecheck 通过,**vitest 177 条全过**。

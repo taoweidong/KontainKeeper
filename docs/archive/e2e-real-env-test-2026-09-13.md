@@ -1,5 +1,8 @@
 # KontainKeeper 真实环境端到端验证报告
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 生成时间(UTC+8): 2026-09-13 17:38:24
 
 ## 1. 测试拓扑与环境
@@ -41,9 +44,12 @@
 | T22 | 命令 | 批次列表 | HTTP 200, 返回批次状态分布 | HTTP 200, batches=4 | **PASS** |
 | T23 | 命令 | 命令列表(分页/筛选) | HTTP 200, 含 total/items | HTTP 200, total=6, 返回=5 | **PASS** |
 | T24 | 导出 | 命令导出 | HTTP 200, 返回 CSV 文本 | HTTP 200, 首行=﻿id,pod,kind,argv,status,rc,timed_out,truncated...(truncated) | **PASS** |
-| T25 | 导出 | 审计导出 | HTTP 200, 返回 CSV 文本 | HTTP 200, 首行=﻿id,ts,actor,action,detail 9,2026-09-13 17:36:...(truncated) | **PASS** |
+| T25 | 导出 | 审计导出 | HTTP 200, 返回 CSV 文本 | HTTP 200, 首行=﻿id,ts,actor,action,detail
+ 9,2026-09-13 17:36:...(truncated) | **PASS** |
 | T26 | 导出 | 主机导出 | HTTP 200, 返回 CSV 文本 | HTTP 200, 首行=﻿pod,image,agent_ver,online,hb_interval,cpu,mem...(truncated) | **PASS** |
-| T27 | 导出 | 指标导出 | HTTP 200, 返回 CSV 文本 | HTTP 200, 首行=﻿ts,cpu,mem_mb 2026-09-13 17:36:33,0.0,839.9 ...(truncated) | **PASS** |
+| T27 | 导出 | 指标导出 | HTTP 200, 返回 CSV 文本 | HTTP 200, 首行=﻿ts,cpu,mem_mb
+ 2026-09-13 17:36:33,0.0,839.9
+ ...(truncated) | **PASS** |
 | T28 | 审计 | 审计日志列表 | HTTP 200, 返回审计条目 | HTTP 200, 条数=9 | **PASS** |
 | T29 | 统计 | 系统统计面板 | HTTP 200, 含 hosts/broker/commands | HTTP 200, hosts={'total': 3, 'online': 3}, broker.connected=...(truncated) | **PASS** |
 | T30 | 版本治理 | 当前待分发版本(未上传) | HTTP 200, version 为空 | HTTP 200, version='' | **PASS** |
@@ -273,7 +279,8 @@ DONE_SCAN
 - **前置条件**: 已产生命令/审计/主机/指标数据
 - **测试步骤**: GET /api/export/audit
 - **期望结果**: HTTP 200, 返回 CSV 文本
-- **实际结果**: HTTP 200, 首行=﻿id,ts,actor,action,detail 9,2026-09-13 17:36:58,admin,comm
+- **实际结果**: HTTP 200, 首行=﻿id,ts,actor,action,detail
+ 9,2026-09-13 17:36:58,admin,comm
 
 ### T26 主机导出 —— PASS
 
@@ -289,7 +296,9 @@ DONE_SCAN
 - **前置条件**: 已产生命令/审计/主机/指标数据
 - **测试步骤**: GET /api/export/metrics?pod=wsl-agent-01
 - **期望结果**: HTTP 200, 返回 CSV 文本
-- **实际结果**: HTTP 200, 首行=﻿ts,cpu,mem_mb 2026-09-13 17:36:33,0.0,839.9 2026-09-13 17
+- **实际结果**: HTTP 200, 首行=﻿ts,cpu,mem_mb
+ 2026-09-13 17:36:33,0.0,839.9
+ 2026-09-13 17
 
 ### T28 审计日志列表 —— PASS
 

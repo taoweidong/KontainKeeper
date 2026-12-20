@@ -1,5 +1,8 @@
 # KontainKeeper 全量质量审视报告（2026-09-29）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 审视日期：2026-09-29　代码基线：`main` @ ff38793
 > 审视范围：`agent/src/kk_agent/`（约 2.3k 行）、`server/src/kk_server/`（约 2.9k 行）、`agent/tests/` + `server/tests/`（约 5.0k 行）
 > 方法：三路独立深审（服务端 FastAPI 规范与 async 正确性 / Agent 线程模型与更新安全 / 测试套件完整度）+ 高严重度条目逐条人工核验（file:line 全部确认）+ 全量测试复跑。

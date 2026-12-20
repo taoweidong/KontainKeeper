@@ -1,5 +1,8 @@
 # wslc 容器机队 E2E 实现计划
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../../../README.md)，归档清单见 [archive/README.md](../../README.md)。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 把真实环境 E2E 的 Agent 机队从「一个 WSL 发行版里的 3 个进程」换成「4 个独立 wslc Linux 容器」，并让升级用例改用真 PyInstaller ELF 二进制。

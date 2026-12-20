@@ -50,8 +50,11 @@
 > **QR1125 Phase 0 双通道（已落地）**：上图 MQTT 仍是生产主通道；服务端另已落地
 > **HTTP 上行 ingest（`/api/v1/ingest/*`）+ SSE 下行命令通道（`/api/v1/commands/stream`）**，
 > 与 MQTT 并存写同一 store，用 DB 补偿层（queued 命令队列 + 重连 flush + sweep 兜底）承担
-> 离线排队/在线判定，目标是逐步减少独立 Broker 依赖。本节框图与 §2 的 MQTT 单通道叙述将在
-> Phase 3 拆除 Broker 时整体改写；当前双通道设计详见 [`design-transport.md`](design-transport.md)。
+> 离线排队/在线判定，目标是逐步减少独立 Broker 依赖。
+> **当前边界（以代码为准）**：Agent 侧仍只有 MQTT 传输，没有 `KK_TRANSPORT` 开关；HTTP ingest 复用
+> `MqttBridge` 处理器，而 `MqttBridge` 仅在配置 `KK_MQTT_URL` 时创建（未配则 ingest 返回 503）——
+> **Mosquitto 仍是完整链路的必需依赖**。本节框图与 §2 的 MQTT 单通道叙述将在 Phase 3 拆除 Broker 时
+> 整体改写；当前双通道设计详见 [`design-transport.md`](design-transport.md)。
 
 ## 2. 为什么是 MQTT
 
@@ -207,15 +210,19 @@ IP 白名单 / 拦截记录，RBAC，后两页 QR1124 admin-only）、独立全�
 KontainKeeper/
 ├── README.md
 ├── docs/
-│   ├── design.md                  # 本文档
+│   ├── README.md                  # 文档中心唯一入口（地图/术语/维护规则）
+│   ├── architecture.md            # 框架设计总览
+│   ├── development.md             # 开发环境搭建（唯一权威）
+│   ├── developer-guide.md         # 二次开发步骤
+│   ├── constraints.md             # 架构约束索引
+│   ├── design.md                  # 本文档（总体设计）
 │   ├── design-transport.md        # QR1125 传输 redesign（HTTP/SSE 双通道）
-│   ├── manual.md                  # 项目手册（综合指南）
-│   ├── deployment.md              # 生产部署指南
-│   ├── development.md             # 开发环境搭建
+│   ├── manual.md                  # 使用与参考手册（Web/配置/API/排障）
+│   ├── deployment.md              # 生产部署权威指南
 │   ├── ci-jenkins.md              # CI/CD 流水线说明
 │   ├── e2e-real-env.md            # 真环境 E2E 运行手册
-│   ├── completion-plan-mqtt.md    # 执行路线图与缺陷账本
-│   └── architecture-review.md     # 代码评审记录
+│   ├── archive/                   # 历史评审/方案/专项（冻结，非现行依据）
+│   └── assets/                    # 架构图等静态资产
 ├── agent/                         # kk-agent（独立 UV 项目）
 ├── server/                        # kk-server（独立 UV 项目）
 ├── web/                           # Vue3 前端（独立 pnpm 工程）

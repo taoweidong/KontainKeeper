@@ -10,7 +10,7 @@
 
 代码在 `scripts/e2e/`，运行产物（截图/下载/DB/日志）落在 `artifacts-e2e/<run_id>/`（已 gitignore）。
 
-> 历史背景与首版实施记录见 `docs/e2e-real-env-test-2026-09-13.md`；本文件是**可复用的运行手册**。
+> 历史背景与首版实施记录见 [`archive/e2e-real-env-test-2026-09-13.md`](archive/e2e-real-env-test-2026-09-13.md)；本文件是**可复用的运行手册**。
 
 ## 1. 为什么是这种拓扑
 

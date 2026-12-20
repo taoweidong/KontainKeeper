@@ -45,7 +45,7 @@ bash scripts/quality_gate.sh
 # 后端（仓库根目录；uv run 会去下载 Python 3.12 而失败，务必用 .venv 直调）
 .venv/Scripts/python.exe -m pytest agent/tests -q      # Agent 单测
 .venv/Scripts/python.exe -m pytest server/tests -q      # Server 单测 + 集成
-.venv/Scripts/python.exe -m pytest agent/tests server/tests -q   # 全量 733 条（agent 287 + server 446，以 pytest 汇总为准）：Broker 可达时全 passed；不可达时仅 5 条集成用例 skipped
+.venv/Scripts/python.exe -m pytest agent/tests server/tests -q   # 全量（以 pytest 汇总为准）：Broker 可达时全 passed；不可达时仅 5 条集成用例 skipped
 # 汇总别用 `| tail -3`：失败行在进度条之前，会被截掉（曾因此漏看红灯两轮）。
 # 要看清结果用 --junitxml 再解析 tests/failures/errors/skipped 计数。
 .venv/Scripts/python.exe -m kk_server                   # 起服务端（默认 admin/admin123）
@@ -132,7 +132,7 @@ pnpm typecheck && pnpm test
 
 ## 背景阅读
 
-改协议、Agent 资源策略或部署方式前先读 `docs/design.md`（总体设计）与 `proto/messages.md`（v4 MQTT 主题与帧格式，§3.1.1 是兼容窗口与 v4 字段的契约）；执行路线图与缺陷账本在 `docs/completion-plan-mqtt.md`；生产部署流程在 `docs/deployment.md`，开发环境搭建在 `docs/development.md`，CI/CD 流水线在 `docs/ci-jenkins.md`。
+改协议、Agent 资源策略或部署方式前先读 `docs/design.md`（总体设计）与 `proto/messages.md`（v4 MQTT 主题与帧格式，§3.1.1 是兼容窗口与 v4 字段的契约）；文档总入口在 `docs/README.md`，历史评审/路线图等冻结在 `docs/archive/`；生产部署流程在 `docs/deployment.md`，开发环境搭建在 `docs/development.md`，CI/CD 流水线在 `docs/ci-jenkins.md`。
 
 ## 约定
 

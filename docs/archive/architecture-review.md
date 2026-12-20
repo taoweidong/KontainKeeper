@@ -1,5 +1,8 @@
 # KontainKeeper 架构评审与优化方案
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 分析日期：2026-09-04　代码基线：`main` @ 1c0d0c5（含暂存区未提交的 MVC 重构）
 > 范围：`agent/src/kk_agent/`（1234 行）、`server/src/`（1452 行）、`proto/messages.md`、`docs/design.md`、部署脚本
 > 本文为 **2026-08-30 首版评审的更新版**：首版发现的问题多数已修复，本次重点补录新发现的缺陷。

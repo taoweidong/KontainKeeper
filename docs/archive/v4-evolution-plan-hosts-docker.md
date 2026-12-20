@@ -1,5 +1,8 @@
 # KontainKeeper 演进方案：通用 Linux 主机 + Docker 容器管理 · 前端核心页重设计
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 目标两份：① 从「K8S/vscode-server 容器 IDE 专用」扩为「所有 Linux 主机 + 其上的 Docker 容器」，
 > **架构不变**（Agent 出站 MQTT → Broker → 无状态 FastAPI 桥 → DB → 服务端托管前端）；
 > ② 前端在保持 pure-admin-thin 风格与 `kk-*` 设计基座的前提下重设计核心页面，

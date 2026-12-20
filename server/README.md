@@ -159,7 +159,7 @@ uv sync --all-packages                 # 仓库根执行，统一安装全部成
 | 上行 ingest（Agent 源 IP） | POST | `/api/v1/ingest/status` \| `/hb` \| `/result` | QR1125 HTTP 上行通道（帧体同 MQTT 语义，1MB 上限超限 413/415；bridge 未就绪 503） |
 | 下行 SSE（Agent 源 IP） | GET | `/api/v1/commands/stream?host=` | QR1125 SSE 下行通道（15s ping、`retry: 3000`；建连即 `flush_queued_commands`，断连 shield 置离线） |
 
-双端通信主题布局与帧格式见 [`proto/messages.md`](../../proto/messages.md)（协议 v4）。
+双端通信主题布局与帧格式见 [`proto/messages.md`](../proto/messages.md)（协议 v4）。
 v1 的 WebSocket close code（`4401/4402/4403/4404`）已随 `/ws/agent` 一并删除；
 v3 起接入管控为：Agent 上行帧自报 `ip` 按 `KK_AGENT_IPS` 白名单校验
 （REST 自更新接口按请求真实源 IP 校验），外加 `status` 帧 `proto_ver` 一致性校验；
@@ -186,7 +186,7 @@ docker run -d -p 8443:8443 \
   -v kk-data:/data kontainkeeper-server:local
 ```
 
-生产编排（`docker/docker-compose.prod.yml`）、TLS、离线包与验证步骤见 [`docs/deployment.md`](../../docs/deployment.md)。
+生产编排（`docker/docker-compose.prod.yml`）、TLS、离线包与验证步骤见 [`docs/deployment.md`](../docs/deployment.md)。
 
 > **TLS 建议**：管理端 Web 应前置 TLS 终结的反向代理（SSE 需 `proxy_buffering off`）；Agent ↔ Broker 生产应走 `mqtts://`
 > 或置于内网可信区。另建议在反代层限制来源 IP。

@@ -80,7 +80,7 @@ paho 的后台网络线程触碰；采集/命令/插件在一次性 daemon 线�
 - **QoS1 发布不要做 `is_connected()` 预检再丢弃**——paho 会把消息投入 out-queue、
   重连自动重发，前置判断等于把离线排队能力自己短路掉。
 
-帧格式详见 [`proto/messages.md`](../../proto/messages.md)。
+帧格式详见 [`proto/messages.md`](../proto/messages.md)。
 
 ## 运行形态
 

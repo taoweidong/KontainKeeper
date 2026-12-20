@@ -1,5 +1,8 @@
 # 数据大屏 F11 全屏「发抖」根因分析与修复（2026-12-20，live 实测）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 现象：`/#/screen` 页面按 F11 进出全屏（或点「全屏」按钮）时画面逐帧抖动。
 > 方法：msedge 真实浏览器（playwright-cli `--browser=msedge --headed`）+ `requestAnimationFrame`
 > 逐帧采样 `clientWidth` / `scrollHeight` / `transform`，不是静态读码推断。

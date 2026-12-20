@@ -242,7 +242,7 @@ ref 解析不到提交时红在 ① 并打印 `GIT_REF 在本仓库解析不到�
 > 事后必须按上面 1–4 正路重跑一次把三者对齐。
 
 > 更彻底的「让全网 Agent 退回旧版」不在这条流水线的能力内——Agent 只升不降，
-> 需上传版本号更高的包，详见[优化方案](optimization-plan-2026-09-12.md) B6.6。
+> 需上传版本号更高的包，详见[优化方案](archive/optimization-plan-2026-09-12.md) B6.6。
 
 ## 8. 本地等价命令（不依赖 Jenkins 也能跑同一套）
 
@@ -286,7 +286,7 @@ scripts/ci_smoke.sh kontainkeeper-server:local agent/dist/kk-agent
 
 ## 9. 与优化方案的关系
 
-[优化方案](optimization-plan-2026-09-12.md) 的 **B5「CI 落地」** 原本按 GitHub Actions 规划
+[优化方案](archive/optimization-plan-2026-09-12.md) 的 **B5「CI 落地」** 原本按 GitHub Actions 规划
 （真库 job + nightly 压测）。按当前决定改为 Jenkins，落地情况：
 
 | B5 子项 | 状态 |

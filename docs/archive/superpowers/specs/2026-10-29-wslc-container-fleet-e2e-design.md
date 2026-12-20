@@ -1,5 +1,8 @@
 # wslc 容器机队 E2E 设计（4 台真 Linux 容器）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../../../README.md)，归档清单见 [archive/README.md](../../README.md)。
+
+
 日期：2026-10-29 · 状态：已批准（待实现计划）
 关联：`docs/e2e-real-env.md`（现有 3 台 WSL Agent 全流程 E2E）、`.qoder/skills/kk-e2e/SKILL.md`
 

@@ -1,5 +1,8 @@
 # KontainKeeper 优化方案（基于 2026-09-12 质量分析）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 编写日期：2026-09-12　基线：`main` @ `31768a4`（D 组追加时已至 `2f4598d`，工作区干净）
 > 依据：[`docs/quality-assessment-2026-09-12.md`](quality-assessment-2026-09-12.md)
 > 性质：**方案文档，评审通过后再动代码**。分两阶段，阶段一交付核心能力，阶段二加固，另有 §1.5 的 D 组新需求。
@@ -941,7 +944,7 @@ fi
 
 > **2026-09-12 决定变更**：CI 平台由 GitHub Actions 改为 **Jenkins**（用户指定）。
 > 主流水线（测试 → 构建 → 镜像冒烟 → 推送 → 部署 → 验证）**已落地**，
-> 见根目录 `Jenkinsfile`、`scripts/ci_smoke.sh` 与 [ci-jenkins.md](ci-jenkins.md)。
+> 见根目录 `Jenkinsfile`、`scripts/ci_smoke.sh` 与 [ci-jenkins.md](../ci-jenkins.md)。
 
 **现状**：仓库**没有 `.github/workflows/`**（已确认），CI 改为 Jenkins 后不再需要它。
 

@@ -1,5 +1,8 @@
 # KontainKeeper 项目质量分析报告（目标达成度专项）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 分析日期：2026-09-12　代码基线：`main` @ d6a0ab0（工作区干净）
 > 分析范围：`agent/src/kk_agent/`（1517 行）、`server/src/kk_server/`（1310 行）、`web/src/`（5 个业务页）、`deploy/`、`proto/messages.md`
 > 方法：全量源码走查 + 关键路径实测 + 测试基线复跑 + 与既定设计文档交叉比对

@@ -411,7 +411,7 @@ cd .. && docker compose -f docker/docker-compose.prod.yml --env-file .env up -d 
 
 ## 6. TLS 与反向代理（生产硬约束）
 
-两条红线（明文风险详见 [architecture-review.md](architecture-review.md)）：
+两条红线（明文风险详见 [architecture-review.md](archive/architecture-review.md)）：
 
 1. **管理界面必须走 HTTPS**：管理员会话 token 若明文跨越网络会被截获。
    kk-server 自身只听 HTTP，须前置 TLS 终结的反向代理：

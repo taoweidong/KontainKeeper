@@ -1,5 +1,8 @@
 # 前端升级 + RBAC 设计（2026-10-28）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../../../README.md)，归档清单见 [archive/README.md](../../README.md)。
+
+
 > 指令：按 [vue-pure-admin](https://github.com/pure-admin/vue-pure-admin) 最新代码更新与优化 `web/`，
 > 组件库优先用开源最新；保持功能与页面流程正确；**RBAC 页面布局参考开源并对齐样式**。
 > 决策来源：本文件由 brainstorming 逐节批准后落稿，用户的四次选择均已写死在正文里。

@@ -1,5 +1,8 @@
 # 前端地基与布局对齐（P0+P1）实施计划
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../../../README.md)，归档清单见 [archive/README.md](../../README.md)。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 把 `web/` 的 6 个列表页改成 vue-pure-admin 开源 RBAC 页同款结构（`div.main` + 搜索条 + `PureTableBar` + `pure-table[adaptive]`），用 `@pureadmin/table@3.3.0` 自带的视口测量替掉自研 `kk-fill-table` flex 链，并升到上游 v7 线的 minor/patch 依赖与组件实现。

@@ -1,6 +1,13 @@
 # 上报/采集机制轻量级 redesign 设计文档（QR1125）
 
-> 状态：**Phase 0 已实施**（QR1125-S1..S4 + SSE 断连 shield 修复 + QR1128-S11 写侧 queued 接线，服务端双通道并存，门禁 733 全绿 skipped=5）；Phase 1–3 待评审推进。
+> 状态：**Phase 0 服务端已实施**（QR1125-S1..S4 + SSE 断连 shield 修复 + QR1128-S11 写侧 queued 接线；门禁口径见 `scripts/quality_gate.sh`）；
+> **Phase 1–3 未实施、待评审推进**。
+>
+> **当前代码事实（2026-12-20 核对）**：
+> - Agent 只有 MQTT 传输；`KK_TRANSPORT` 全仓代码零命中（仅本设计与文档提到）。
+> - HTTP ingest 复用 `MqttBridge` 处理器，且 `MqttBridge` 仅在配置 `KK_MQTT_URL` 时创建——未配则 ingest 返回 503。
+> - 因而 **Mosquitto 仍是完整链路的必需依赖**；本文 §5.3/§5.4 与 Phase 1–3 属待实施设计，不是现状。
+>
 > 整体估 2–3 人周，分 4 阶段独立可灰度可回滚。
 >
 > **Phase 0 实施安全裁决**（探索 ~55 个 bridge 测试锁后定，偏离本文原稿处均已落地为更稳妥形态）：
@@ -16,8 +23,8 @@
 >
 > 关联：总体设计 [`design.md`](design.md)（尤其 §2「为什么是 MQTT」的历史教训）、
 > 协议契约 [`proto/messages.md`](../proto/messages.md)（v4）、缺陷账本
-> [`completion-plan-mqtt.md`](completion-plan-mqtt.md)。本文所有代码引用以当前工作树
-> （HEAD `4bdca91`，QR1124/QR1126 已入树）为准，附 `文件:行号`。
+> [`completion-plan-mqtt.md`](archive/completion-plan-mqtt.md)。本文代码行号是成文时快照，
+> 随代码演进可能漂移；以当前工作树源码为准。
 
 ---
 
@@ -317,7 +324,9 @@ GET /api/v1/commands/stream?host=<host>      Accept: text/event-stream
 - **ACK**：沿用 proto §6 否决应用层 ACK 的裁决——命令收敛靠 sweep_command_timeouts + result 终态，不新增 ACK 帧。
    SSE 事件 id=seq 提供续传水位，Agent 执行去重靠 seen_cids LRU（main.py:31）。
 
-### 5.3 FrameProcessor 抽取（Phase 0 核心）
+### 5.3 FrameProcessor 抽取（Phase 0.5，未实施）
+
+> **未实施**：Phase 0 实际采用组合复用（直接 await `MqttBridge` 处理器），本节的独立抽取留待 Phase 0.5。
 
 当前三处理器深度耦合 MqttBridge 实例状态，抽成 transport-agnostic 需注入以下依赖（耦合清单 mqtt_bridge.py）：
 
@@ -338,11 +347,13 @@ GET /api/v1/commands/stream?host=<host>      Accept: text/event-stream
 抽取后 FrameProcessor 持 store/stats/audit/locks/settings/downlink，MqttBridge 与 HTTP ingest 各自做传输胶水 + 闸门
 （IP 白名单/归属/尺寸）后调同一 FrameProcessor。**proto 闸门留 on_status 内**（与现状一致）。
 
-### 5.4 Agent 传输层
+### 5.4 Agent 传输层（未实施）
+
+> **未实施**：当前代码没有 `KK_TRANSPORT`，Agent 仍只走 MQTT；以下为 Phase 1 设计。实现采用 stdlib urllib（非 httpx）。
 
 - 新增 `KK_TRANSPORT`（默认 `mqtt` 灰度，可选 `httpsse`）；config.py 增键，main.py 按值装配 transport。
 - httpsse 传输模块复用 collector/executor/updater/分块/去重（main.py 逻辑不变，只换 transport 绑定）。
-- 上行 httpx POST + 有界离线队列（128 帧/8MB + truncated 终态）；下行 httpx stream 读 SSE + 自写重连循环（带 Last-Event-ID）+ 指数退避 Full 抖动。
+- 上行 stdlib urllib POST + 有界离线队列（128 帧/8MB + truncated 终态）；下行用 stdlib HTTP 流读 SSE + 自写重连循环（带 Last-Event-ID）+ 指数退避 Full 抖动。
 - `announce_update` 改 HTTP POST status（reason=updating）**等 200**（替代等 PUBACK，transport.py:316-337 语义不变）。
 - 自更新 updater.py 已是纯标准库 HTTP（:29-30），**零改动**（本就独立于 MQTT）。
 
@@ -364,21 +375,21 @@ GET /api/v1/commands/stream?host=<host>      Accept: text/event-stream
 - proto/messages.md 增 §8 HTTP/SSE 传输绑定 + 修两处漂移（§7 尺寸预检、§3.3 rc=-3 落 done+truncated）。
 - S1 补充（QR1128-S11）：写侧接线——`POST /api/commands` 经 `get_downlink` 下发，失败即 `mark_command_queued`（返回 `status: queued`）；
   SSE 建连（`commands_stream`）与 `_on_status` online 分支均调 `flush_queued`（先 `mark_queued_commands_sent` 再推，SSE 优先/MQTT 兜底）。
-- 测试：test_command_queue.py(7) + test_ingest.py(11) + test_sse_channel.py(13，含取消上下文断连离线回归锁)，全仓 733 条（agent 287 + server 446）门禁全绿 skipped=5。
+- 测试：test_command_queue.py(7) + test_ingest.py(11) + test_sse_channel.py(13，含取消上下文断连离线回归锁)；全仓门禁以 `scripts/quality_gate.sh` 实时输出为准，不在此固化数量。
 - **留后续**：独立 FrameProcessor 抽取（无 MQTT 独立运行，Phase 0.5）；Last-Event-ID 精确回放 sent 未 ACK 命令
   （Phase 0 续传以 DB queued flush 为准）；前端 COUNTER_META 正式收录 + broker 语义重映射（Phase 2）。
 
-### Phase 1 · Agent 可选传输
+### Phase 1 · Agent 可选传输（未实施）
 - KK_TRANSPORT=httpsse（默认 mqtt）；httpsse 传输模块复用 collector/executor/updater/分块/去重。
 - 按 group/labels 灰度（先小批主机切 httpsse，观察）。
 
-### Phase 2 · 验证收敛
+### Phase 2 · 验证收敛（未实施）
 - 按传输计数器治理（沿用 proto_v3_received 手法，mqtt 计数归零才拆）；
 - E2E 五场景：断网/重连/服务端重启/大输出分块/自更新（改造 mqtt_e2e.py 或新增 httpsse_e2e.py，FakePublish 复用 conftest.py:26-38）；
 - 核对 skipped 口径（**修正：4 条 broker-gated test_integration + 1 条 POSIX-only test_executor.py:209 = 5**；
    AGENTS.md「5 条 Broker 级」措辞不精确，quality_gate.sh:27-29 实为「至多 5」`sk>5`；httpsse 集成用例落单元层不新增 broker-gated）。
 
-### Phase 3 · 拆除
+### Phase 3 · 拆除（未实施）
 - 删 MqttBridge/mosquitto 部署（compose prod/offline 的 mosquitto 服务/1883/KK_MQTT_URL）/ubuntu broker 镜像/离线 kk-broker tar/Agent paho 依赖。
 - nginx 收敛 HTTP 反代 + SSE location `proxy_buffering off` + `proxy_read_timeout`>ping。
 - proto/messages.md 传输绑定章节改写（主题布局→HTTP/SSE 端点）；design.md §2 更新。

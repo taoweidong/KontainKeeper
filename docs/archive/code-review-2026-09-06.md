@@ -1,5 +1,8 @@
 # 全量代码审查报告（2026-09-06）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 审查范围：`server/src/kk_server/`（服务端）、`agent/src/kk_agent/`（Agent）、`web/src/`（Vue3 前端）、
 `docker-compose*.yml` / `server/Dockerfile` / `deploy/` / `scripts/` / `agent/build/`（部署与构建）、
 `proto/messages.md` 与 `README.md` / `docs/` / `AGENTS.md`（协议与文档一致性），以及两侧测试套件的覆盖缺口。

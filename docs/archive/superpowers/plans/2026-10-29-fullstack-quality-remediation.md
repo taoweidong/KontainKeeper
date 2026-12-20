@@ -1,5 +1,8 @@
 # KontainKeeper 全栈质量优化 · 第二轮承接计划（2026-10-30）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../../../README.md)，归档清单见 [archive/README.md](../../README.md)。
+
+
 > 依据：`docs/quality-review-2026-10-29.md`（46 条 `QR29-*`）与 `docs/remediation-plan-2026-10-29.md`（第一轮 6 阶段，**已于 10-29 07:11 全部实施完毕并登记**）。
 > 本文只规划**第一轮之后仍存在的缺口**，不重复登记已完成条目。
 > 当前真实基线（10-30 02:08 实测）：后端 `pytest agent/tests server/tests` → **444 passed / 5 skipped / 0 failed（61.1s，无 Broker）**；前端 `pnpm test` → **25 passed（2 个 spec：`utils/kk.spec.ts`、`utils/kkPoll.spec.ts`）**；`pnpm typecheck` 绿。

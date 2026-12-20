@@ -1,22 +1,24 @@
 # KontainKeeper 项目手册
 
 > 版本口径：服务端 `0.1.0` / Agent `0.3.0` / 协议 `v4`（兼容窗口 `(3,4)`）。
-> 本手册基于最新代码（含 QR1124 动态 IP 白名单、QR1125 Phase 0 HTTP/SSE 双通道、QR1126 PG18 调优）编写，
-> 是面向**开发者、运维与二次开发者**的综合指南。深入细节交叉引用：
-> 架构 [`design.md`](design.md) · 开发环境 [`development.md`](development.md) · 部署 [`deployment.md`](deployment.md) ·
+> 本手册是**使用、配置参考与排障**单一来源：Web 界面逐页说明、Agent/服务端配置表、REST API、排障与术语。
+> 其他主题各有唯一权威，不在本手册重复：
+> 环境搭建 [`development.md`](development.md) · 框架总览 [`architecture.md`](architecture.md) ·
+> 详细设计 [`design.md`](design.md) · 二次开发 [`developer-guide.md`](developer-guide.md) ·
+> 架构约束 [`constraints.md`](constraints.md) · 生产部署 [`deployment.md`](deployment.md) ·
 > 协议 [`../proto/messages.md`](../proto/messages.md) · 传输 redesign [`design-transport.md`](design-transport.md) ·
 > CI [`ci-jenkins.md`](ci-jenkins.md) · 真环境 E2E [`e2e-real-env.md`](e2e-real-env.md)。
 
 ## 目录
 
 1. [项目概述](#1-项目概述)
-2. [快速开始](#2-快速开始)
-3. [本地开发](#3-本地开发)
-4. [部署](#4-部署)
+2. [快速开始（导航）](#2-快速开始导航)
+3. [本地开发（导航）](#3-本地开发导航)
+4. [部署（导航）](#4-部署导航)
 5. [详细使用手册（Web 界面）](#5-详细使用手册web-界面)
 6. [客户端（Agent）使用与配置](#6-客户端agent使用与配置)
 7. [服务端配置与 API 参考](#7-服务端配置与-api-参考)
-8. [二次开发指南](#8-二次开发指南)
+8. [二次开发（导航）](#8-二次开发导航)
 9. [运维与排障](#9-运维与排障)
 10. [附录：文档索引与术语](#10-附录文档索引与术语)
 
@@ -28,7 +30,7 @@
 主机内置 Agent 主动**出站**连接服务端，服务端无状态桥接，提供心跳指标、远程命令、自定义采集与自更新。
 **不使用 K8S 集群能力、不触碰宿主机、对容器用户无感知**；规模目标 **500 台**。
 
-### 1.1 架构（双通道并存）
+### 1.1 架构（MQTT 主通道；HTTP/SSE 服务端已落地，Agent 侧未切换）
 
 ```
 ┌──────────────────────── 管理端（独立部署） ────────────────────────┐
@@ -37,17 +39,17 @@
 │  kk-server (FastAPI)                                             │
 │   ├─ REST API：主机/指标/命令/审计/统计/RBAC/IP白名单/自更新          │
 │   ├─ MqttBridge：MQTT 无状态桥接（订阅 hb/status/result，发布 cmd）  │
-│   ├─ HTTP ingest + SSE 下行（QR1125 Phase 0，与 MQTT 并存）         │
+│   ├─ HTTP ingest + SSE 下行（QR1125 Phase 0，服务端并存）            │
 │   └─ Store：SQLAlchemy 2 Core + async（SQLite / PG / MySQL 三库）   │
-└──────────────▲──────────────────────────▲────────────────────────┘
-               │ MQTT（经 Broker）          │ HTTP push 上行 + SSE 下行（直连）
-┌──────────────┴───────────────┐           │
-│  Mosquitto 2.x（MQTT Broker） │           │
-│  LWT 离线 / retain status /   │           │
-│  持久会话 QoS1 离线命令排队     │           │
-└──────────────▲───────────────┘           │
-               │ 出站 MQTT                  │ 出站 HTTP/SSE
-┌──────────────┴───────────────────────────┴───────────────────────┐
+└──────────────▲───────────────────────────────────────────────────┘
+               │ MQTT（经 Broker）
+┌──────────────┴───────────────┐
+│  Mosquitto 2.x（MQTT Broker） │
+│  LWT / retain status / QoS1  │
+│  离线命令队列                 │
+└──────────────▲───────────────┘
+               │ 出站 MQTT（Agent 唯一已实现的传输）
+┌──────────────┴───────────────────────────────────────────────────┐
 │  主机内 Agent（kk-agent，psutil 采集 + paho-mqtt，单文件二进制）      │
 │  采集 8 项 / 命令执行 / 插件热加载 / 自更新（RSS 25–35MB）            │
 └──────────────────────────────────────────────────────────────────┘
@@ -55,11 +57,13 @@
 
 两条核心思路：
 1. **主机发起出站连接（反向通道）**——不动宿主机、不用 K8S 入站，主机主动连出去，**不开入站端口**。
-2. **可靠性分层**——MQTT 通道把连接保活/重连/离线排队/在线判定（LWT）交给 Broker；HTTP/SSE 通道（QR1125）
-   用 DB 补偿层（queued 命令队列 + 重连 flush + sweep 兜底）承担同等职责，目标是逐步**减少独立 Broker 依赖**。
+2. **可靠性分层**——当前由 Broker 承担连接保活/重连/离线排队/在线判定（LWT）；HTTP/SSE 服务端通道已用
+   DB 补偿层（queued + flush + sweep）验证，目标是在 Phase 1–3 逐步**减少独立 Broker 依赖**。
 
-> **通道现状**：MQTT 是生产主通道；HTTP/SSE 为 QR1125 Phase 0 已落地的并存通道（上行 ingest 仍需配置
-> `KK_MQTT_URL`，Agent 侧 `KK_TRANSPORT` 切换属 Phase 1 未实施）。详见 [`design-transport.md`](design-transport.md)。
+> **通道现状（以代码为准）**：Agent 只有 MQTT 传输，没有 `KK_TRANSPORT` 开关。HTTP ingest 复用
+> `MqttBridge` 处理器，且 `MqttBridge` 的创建条件是配置 `KK_MQTT_URL`（未配时 ingest 返回 503）——
+> **Mosquitto 仍是完整链路的必需依赖**。详见 [`design-transport.md`](design-transport.md) 与
+> [`architecture.md`](architecture.md)。
 
 ### 1.2 技术栈与仓库结构
 
@@ -80,185 +84,51 @@ proto/messages.md        # 双端协议契约 v4（含 §8 HTTP/SSE 绑定）
 docker/                  # Dockerfile + broker/ + compose{,.prod,.offline,.pg,.secure-mqtt}.yml + offline/
 scripts/                 # build.sh / install.sh / quality_gate.sh / mqtt_e2e.py / db_smoke.py / pg_wsl_relay.py
 deploy/systemd/          # kk-agent.service（非容器主机）
-docs/                    # 本手册与设计/部署/评审文档
+docs/                    # 文档中心（现行指南 + archive/ 历史归档）
 ```
 
 ---
 
-## 2. 快速开始
+## 2. 快速开始（导航）
 
-### 2.1 一键全栈（开发/演示）
+> 环境启动步骤唯一权威：[`development.md`](development.md)；生产上线唯一权威：[`deployment.md`](deployment.md)。
+> 本手册不复制命令。
 
-```bash
-# 仓库根目录；匿名 Broker + 未配白名单（=放行所有，仅开发）
-docker compose -f docker/docker-compose.yml up --build
-# 浏览器打开 http://localhost:8443，默认账号 admin / admin123
-```
-
-### 2.2 让一台主机上报
-
-容器场景把 Agent 叠加进你的镜像（见 [§6.2](#62-容器镜像叠加)）；非容器 Linux 主机：
-
-```bash
-sudo KK_SERVER=mqtt://<broker地址>:1883 bash scripts/install.sh
-# 服务端「系统管理 → IP 白名单」放行该主机 IP（或开发期留空放行全部）
-```
-
-Agent 上线后在「主机总览」即可看到；**指标要等首帧心跳**（默认 60s，可 `KK_INTERVAL=1` 加速）。
-
-### 2.3 生产部署最小命令
-
-```bash
-cp .env.example .env   # 填 KK_AGENT_IPS / KK_ADMIN_PASS（必填）
-docker compose -f docker/docker-compose.prod.yml --env-file .env up -d
-```
-
-生产启用 `KK_ENV=production` 两道自检：默认口令拒启、白名单（env 或 DB 任一非空）拒启。详见 [§4](#4-部署)。
+| 我要… | 去哪里 |
+|---|---|
+| 本地把三端跑起来（Broker / Server / Web / Agent） | [`development.md`](development.md) §3–§7 |
+| 让一台容器主机接入 | 本手册 [§6.2 容器镜像叠加](#62-容器镜像叠加) |
+| 让一台非容器 Linux 主机接入 | [`deployment.md`](deployment.md) §7 |
+| 生产 compose / 离线包 / TLS | [`deployment.md`](deployment.md) §3–§6、§12 |
+| 首次验收上线 | [`deployment.md`](deployment.md) §8 |
 
 ---
 
-## 3. 本地开发
+## 3. 本地开发（导航）
 
-> 完整步骤见 [`development.md`](development.md)；本节是速查与关键约定。
+> 唯一权威：[`development.md`](development.md)（前置条件、Broker、Server / Web / Agent、测试门禁、常见坑）。
+> 开发规范与红线：[`constraints.md`](constraints.md)；二次开发步骤：[`developer-guide.md`](developer-guide.md)。
+> 本手册不复制启动命令或编码规则。
 
-### 3.1 前置
-
-- Python 3.12（uv 管理）、Node ^20.19 或 ≥22.13、pnpm（前端强制）、Docker（起 Broker/PG）。
-- **Windows 开发机铁律**：`uv run` 会尝试下载 Python 而失败，**务必用 `.venv` 直调**：
-  `.venv/Scripts/python.exe`（Linux/macOS 为 `.venv/bin/python`）。
-
-### 3.2 安装依赖与起服务
-
-```bash
-# 后端（仓库根）：uv workspace（server + agent）
-uv sync --all-packages                 # 服务端 + dev；--extra postgres / --extra mysql 按需
-
-# 起 Broker（三种任选）
-docker build -f docker/broker/Dockerfile -t kk-broker:latest .
-docker run -d -p 1883:1883 -v "$PWD/docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" kk-broker:latest
-
-# 起服务端（默认 admin/admin123，SQLite）
-KK_MQTT_URL=mqtt://127.0.0.1:1883 .venv/Scripts/python.exe -m kk_server
-
-# 前端（web/ 目录）
-pnpm install
-pnpm dev                               # http://localhost:8848，/api/* 代理到 127.0.0.1:8443（VITE_PROXY 可覆盖）
-```
-
-### 3.3 起 Agent（本地调试）
-
-```bash
-KK_SERVER=mqtt://127.0.0.1:1883 KK_INTERVAL=1 .venv/Scripts/python.exe -m kk_agent
-```
-
-### 3.4 测试与质量门禁
-
-**唯一门禁入口** `bash scripts/quality_gate.sh [all|be|fe]`：
-- 后端：`pytest agent/tests server/tests` 全量，以 **junitxml 计数为准**——`failures=0`、`errors=0`、`skipped≤5`
-  （无 Broker 时恰好 5 条跳过：4 条 Broker 级集成 + 1 条 POSIX-only；`>5` 即红）。
-- 前端：`pnpm typecheck` + `pnpm test`（vitest）。
-- **提交前必须全绿**；禁止跳过/注释测试。汇总**别用 `| tail`**（失败行在进度条前会被截掉），用 junitxml 解析。
-
-```bash
-# 手工等价（后端）
-.venv/Scripts/python.exe -m pytest agent/tests server/tests -q --junitxml=test-results.xml
-.venv/Scripts/python.exe -c "import xml.etree.ElementTree as ET; s=ET.parse('test-results.xml').getroot().find('testsuite'); print({k:s.get(k) for k in ('tests','failures','errors','skipped')})"
-rm test-results.xml
-# 有 Broker 时全 passed：KK_IT_MQTT_URL=mqtt://127.0.0.1:1883（集成用例）
-```
-
-前端脚本：`pnpm dev / build / typecheck / test / test:watch / test:coverage / lint:eslint`（CI 零豁免）。
-**`pnpm build` 产物在 `web/dist/`，需人工同步到 `server/src/kk_server/web/`**（服务端托管该目录）；`web/mock/` 目录须存在（空即可）。
-
-### 3.5 真 PostgreSQL 18 开发（WSL）
-
-```bash
-# WSL 内装 PG18（端口看 pg_lsclusters，本机 5433）；Windows 侧免管理员转发：
-.venv/Scripts/python.exe scripts/pg_wsl_relay.py --listen 15432 --pg-port 5433
-# 服务端切 PG
-KK_DB_URL=postgresql://kk:kk-pg-pass@127.0.0.1:15432/kontainkeeper .venv/Scripts/python.exe -m kk_server
-# 整套测试打 PG（每测试 TRUNCATE + 重放种子隔离）
-KK_TEST_DB_URL=postgresql://kk:kk-pg-pass@127.0.0.1:15432/kk_test .venv/Scripts/python.exe -m pytest server/tests -q
-```
-
-### 3.6 关键开发约定（承重）
-
-- **三库方言差异只许在 store 既定汇聚点**：`_engine_kwargs` / `Store._upsert` / `_ensure_schema`+`_pg_tune` /
-  批删助手 `_delete_batched`/`_purge_outputs`。MySQL 大字段 LONGTEXT、主键定长 `String(n)`、upsert `prefix_with("IGNORE")`；
-  新列必须登记 `tables._ADD_COLUMNS`（`create_all` 只建表不加列）。
-- **日志只用 loguru**（Agent `logutil.get_logger` / Server `logsetup.get_logger`），`%s` 懒格式化，**不写 f-string 拼消息**、
-  新代码不 `import logging`；维度用 `log.bind(host=…, cmd=…)`；生产 `diagnose=False`，日志不含口令/token。
-- **前端轮询统一 `usePolls()`**（`web/src/utils/kkPoll.ts`，按 key 覆盖、在途防重入、卸载只清本页）；菜单**完全由 DB 下发**，
-  新增页面必须同步 `_store_rbac.py` 内置菜单种子。
-- **安全红线**：命令黑名单 + 审计不可绕；IP 白名单校验收在 `MqttBridge._route_message` 单入口（MQTT）/ `agent_ip_auth` 真实源 IP（HTTP）。
-- 提交信息中文，`feat/fix/docs/test/chore` 前缀，按模块分批，标注缺陷编号（QRxxxx）。
+- 提交前门禁唯一入口：`bash scripts/quality_gate.sh`（判定口径见 `development.md` §8）。
+- Windows 开发机、Broker、数据库与前端产物同步等全部注意事项见 `development.md`。
 
 ---
 
-## 4. 部署
+## 4. 部署（导航）
 
-> 权威细节见 [`deployment.md`](deployment.md)；本节覆盖形态与关键决策。
+> 唯一权威：[`deployment.md`](deployment.md)（形态、镜像合规、TLS、白名单、Agent 安装、升级、离线包）。
+> 本手册不复制部署步骤。
 
-### 4.1 部署形态
-
-| 形态 | 文件 | 适用 |
-|---|---|---|
-| 开发/演示全栈 | `docker/docker-compose.yml` | 匿名 Broker、放行全部，本机试用 |
-| 生产全栈 | `docker/docker-compose.prod.yml` | `KK_AGENT_IPS`/`KK_ADMIN_PASS` 强制必填、`KK_ENV=production` |
-| 离线内网 | `docker/docker-compose.offline.yml` | 纯 image 引用无 build（内网 build 会联网失败）；镜像经 `offline/pack.sh`→`load.sh` |
-| 可选 PG18 | `docker/docker-compose.pg.yml`（override） | 叠加 prod/offline 把 SQLite 换调优 PG18（QR1126） |
-| 可选 MQTT 鉴权 | `docker/docker-compose.secure-mqtt.yml`（override） | Broker 双账号 passwd/aclfile 加固 |
-
-```bash
-# 生产 + PG18
-docker compose -f docker/docker-compose.prod.yml -f docker/docker-compose.pg.yml --env-file .env up -d
-# 离线 + PG18（外网打包需 PACK_OPT=1 打入 postgres:18.6）
-docker compose -f docker/docker-compose.offline.yml -f docker/docker-compose.pg.yml --env-file .env up -d
-```
-
-### 4.2 镜像合规（生产清单约束）
-
-可用镜像：`python:3.12` / `node:20` / `nginx:1.20` / `postgres:18.6` / `redis:7.2.11` / `mongo:8.2.3` / `ubuntu:latest`
-（redis/mongo 本项目不用）。**不含 eclipse-mosquitto**——Broker 由 `docker/broker/Dockerfile` 基于 ubuntu 自建 `kk-broker:latest`；
-服务端镜像 `FROM python:3.12` + pip 装 uv + `uv sync --extra postgres`（bundled asyncpg，PG 开箱可用）；基础镜像留 ARG，内网 registry 用 `--build-arg` 覆盖。
-
-### 4.3 非容器主机（物理机/VM）
-
-`scripts/install.sh` + `deploy/systemd/kk-agent.service`：同一个 `agent/dist/kk-agent` 二进制、同一套 `KK_*`，
-supervisor 换成 systemd `Restart=always`。**env 文件只创建不覆盖**、二进制 sha256 未变不 restart、单元刻意不做沙箱
-（收口文件系统会让 root 命令通道静默失效）。测试钩子 `KK_INSTALL_BIN`/`KK_INSTALL_UNIT_DIR`/`KK_INSTALL_DRY_RUN`
-（不带钩子会往 `/etc/systemd/system` 真装，别在开发机 WSL 裸跑）。
-
-### 4.4 TLS 反向代理（生产硬约束）
-
-管理界面必须经 HTTPS 反代（会话 token 明文跨网会被截获）；kk-server 只听 HTTP，前置 nginx 终结 TLS，随后收回 8443 公网暴露。
-**SSE 通道必须关缓冲**：
-
-```nginx
-location /api/v1/commands/stream {
-    proxy_pass http://127.0.0.1:8443;
-    proxy_buffering off;            # 关键：SSE 逐帧透传
-    proxy_read_timeout 300s;        # > 15s ping 间隔
-    proxy_http_version 1.1;
-    proxy_set_header Connection "";
-}
-```
-
-> **源 IP 口径**：HTTP ingest / SSE / 自更新下载用 `agent_ip_auth` 读**真实 TCP 源 IP**（不读 X-Forwarded-For）。
-> 经公网反代时源 IP 退化为代理地址——**Agent 的 `KK_SERVER`/`KK_UPDATE_URL` 应配内网直连地址**，不走公网反代。
-> MQTT 通道不受影响（自报 ip + Broker 直连）。
-
-### 4.5 安全自检与白名单
-
-`KK_ENV=production` 触发两道启动自检：① 默认口令 `admin123` 拒启；② 白名单 **env 或 DB 任一非空**才放行
-（QR1124：`KK_AGENT_IPS` 退为启动种子，DB `kk_ip_rules` 是运行时真相，界面可配、即时生效无需重启）。
-跨不可信网络 MQTT 必须 `mqtts://` 且**配 CA**（无 CA 仅加密不认证，双端打 warning）。
-
-### 4.6 CI/CD 与离线包
-
-- **Jenkins**（`Jenkinsfile`，非 GitHub Actions）：测试 → Agent 二进制 → 服务端镜像 → 镜像冒烟 → 推送 → 部署 → 验证；
-  夜测真库（postgres:18.6 + `scripts/db_smoke.py` 回读 PG18 调优 catalog）。详见 [`ci-jenkins.md`](ci-jenkins.md)。
-- **离线包**：外网 `docker/offline/pack.sh`（`PACK_OPT=1` 含可选镜像）→ `images/*.tar.gz` + SHA256SUMS → 内网 `load.sh` 导入。
+| 我要… | 去哪里 |
+|---|---|
+| 生产 compose / 环境变量 / PG18 | [`deployment.md`](deployment.md) §3–§4 |
+| TLS 与反向代理（含 SSE 关缓冲） | [`deployment.md`](deployment.md) §6 |
+| Agent 接入（容器 / 非容器） | [`deployment.md`](deployment.md) §7；容器镜像叠加见本手册 [§6.2](#62-容器镜像叠加) |
+| 首次上线验证 | [`deployment.md`](deployment.md) §8 |
+| 升级扩容 / 生产检查清单 / 日常运维 | [`deployment.md`](deployment.md) §9–§11 |
+| 离线内网部署 | [`deployment.md`](deployment.md) §12 |
+| CI/CD 流水线与真库冒烟 | [`ci-jenkins.md`](ci-jenkins.md) |
 
 ---
 
@@ -395,7 +265,7 @@ Broker 链路四态 + 机队/版本卡 + 命令状态分布 + 存储卡（heartb
 ### 6.1 运行形态
 
 - **容器**：单文件二进制叠加进镜像（[§6.2](#62-容器镜像叠加)），entrypoint-wrapper 后台监管（崩溃 5s 拉起，execv 自更新复用同 PID）。
-- **非容器**：`scripts/install.sh` + systemd（[§4.3](#43-非容器主机物理机vm)）。
+- **非容器**：`scripts/install.sh` + systemd（[`deployment.md`](deployment.md) §7）。
 - **源码调试**：`KK_SERVER=mqtt://… .venv/Scripts/python.exe -m kk_agent`。
 
 Agent 全部配置走 `KK_*` 环境变量（**无配置文件**）。`KK_SERVER` 必填（缺则拒启动）。
@@ -460,7 +330,7 @@ def collect() -> dict:
 三条路径收口到 `updater.apply_manifest_receipt`：① Agent 轮询 `/agent/latest`；② auto 模式上线自动推；③ manual 模式人工选机 `POST /api/system/agent/upgrade`。
 应用清单铁律：版本不更新跳过 → 流式下载边写边算 sha256（64MB/300s 封顶）→ size→sha256→HMAC 校验 → copy2 旧版到 `.kkbak` →
 `os.replace` 原子替换 → execv 前发 `reason=updating` 等 PUBACK → `os.execv`；失败回滚 `.kkbak`，同版本失败按 5/10/30min 退避。
-**权威成功佐证是重启后 status 帧的新 agent_ver**（execv 前来不及发回执也不算漏）。服务端上传/回滚见 [§7.3](#73-自更新接口)。
+**权威成功佐证是重启后 status 帧的新 agent_ver**（execv 前来不及发回执也不算漏）。服务端上传/回滚见 [§7.2 REST API 目录](#72-rest-api-目录) 的自更新接口表。
 
 ---
 
@@ -573,50 +443,19 @@ def collect() -> dict:
 
 ---
 
-## 8. 二次开发指南
+## 8. 二次开发（导航）
 
-### 8.1 架构边界（先读 [`design.md`](design.md) 与 AGENTS.md）
+> 唯一权威：[`developer-guide.md`](developer-guide.md)（开发闭环、8 类改动场景、测试、提交清单、失败模式）。
+> 约束原文：[`../AGENTS.md`](../AGENTS.md)；红线分类索引：[`constraints.md`](constraints.md)。
+> 本手册不复制操作步骤与规则正文。
 
-- 服务端 MVC：`models/`（Store 门面 + 域 Mixin）→ `services/`（bridge/sse_hub/downlink/security）→ `controllers/`（REST）→ `web/`。
-  `main.py:create_app` 只装配，**无模块级 app**；运行 `python -m kk_server`。
-- Agent 单线程事件循环 + 一次性 daemon worker；MQTT socket 只由 paho 后台线程触碰；回调不做阻塞操作。
-
-### 8.2 新增 REST 端点
-
-1. 在 `controllers/` 新建/扩展模块，模块级 `APIRouter(prefix=…, dependencies=[Depends(current_user)])`（router 级默认拒绝）。
-2. 写操作需管理员用 `AdminUser`；Agent 侧用 `agent_ip_auth`。
-3. 在 `controllers/__init__.py:register()` 追加 `include_router`（赶在静态 catch-all mount 前）。
-4. 落审计 `store.add_audit`；前端 `web/src/api/` 加对应封装 + spec。
-
-### 8.3 新增前端页面
-
-1. `web/src/views/<域>/<页>/index.vue`（+ `utils/hook.ts(x)` 数据流，co-located spec）。
-2. **必须同步 `models/_store_rbac.py` 的 `_BUILTIN_MENUS` 种子**（name/path/component 与 views 一一对应）——菜单 DB 下发，漏种子则页面不可达。
-3. 轮询走 `usePolls()`；图标用 `kkIcons.ts` 离线词汇表（**运行时零网络**，离线部署红线）；状态/格式化用 `kk.ts` 单一真相。
-4. admin-only 页挂 Rbac 子树（operator 自动排除）；`pnpm build` 后产物同步到 `server/src/kk_server/web/`。
-
-### 8.4 新增采集项 / 插件
-
-- **内置采集项**：Agent `collector.py` 写 `fn(state,cfg)->(part_dict,state_patch)` 注册进 `ITEMS`，**同时同步服务端 `config.py:COLLECT_ITEMS`**（双端白名单一致，漂移由测试抓）。
-- **自定义插件**：见 [§6.4](#64-采集项与自定义插件二次开发)（`collect()->dict`，无需改代码）。
-
-### 8.5 改协议
-
-必须同步四处：Agent `config.py:PROTO_VER`、Server `__init__.py:PROTO_VER`、`proto/messages.md`、双端测试。
-兼容窗口 `ACCEPT_PROTO_VERS` 是精确集合；关窗口前看 `proto_v3_received` 确认存量升完（否则全网闪断）。
-
-### 8.6 数据库改动（三库收敛）
-
-- 新表 `kk_` 前缀、定长 `String(n)` 主键、大字段 `_long_text()`（MySQL LONGTEXT）；新列登记 `tables._ADD_COLUMNS`。
-- 方言差异**只许在 store 汇聚点**；upsert 走 `_upsert`、批删走 `_delete_batched`（按主键 IN，不用 DELETE…LIMIT）。
-- PG 专属调优进 `_pg_tune`（表级幂等、表属主即可、fail-fast）；PG18 专属 reloption 须 `server_version_num` 版本守卫。
-- 新表登记进 `tests/_kk_db.py` TRUNCATE 清单。
-
-### 8.7 测试要求
-
-- 新用例不得依赖真实 Broker/网络/真实时钟/执行顺序；落单元层（ASGITransport/FakePublish），不顶 skipped 门禁。
-- 改语义的修复随附锁定新语义的回归测试（docstring 标缺陷编号）；新增模块（尤其协议字段生产者）必须连带单测。
-- 提交前 `bash scripts/quality_gate.sh` 全绿。
+| 我要… | 去哪里 |
+|---|---|
+| 新增 REST 端点 / 前端页面 / 采集项 | [`developer-guide.md`](developer-guide.md) §3.1–§3.4 |
+| 改协议字段 / 数据库 / 大屏 | [`developer-guide.md`](developer-guide.md) §3.6–§3.8 |
+| Python OOP、三库方言、线程模型红线 | [`constraints.md`](constraints.md) §2–§4 |
+| 测试要求与提交前检查 | [`developer-guide.md`](developer-guide.md) §4–§5 |
+| 自定义采集插件接口 | 本手册 [§6.4](#64-采集项与自定义插件二次开发) |
 
 ---
 
@@ -662,17 +501,8 @@ def collect() -> dict:
 
 ### 10.1 文档索引
 
-| 文档 | 定位 |
-|---|---|
-| [`manual.md`](manual.md) | 本手册（综合指南） |
-| [`design.md`](design.md) | 总体架构设计 |
-| [`development.md`](development.md) | 开发环境搭建 |
-| [`deployment.md`](deployment.md) | 生产部署权威指南 |
-| [`design-transport.md`](design-transport.md) | QR1125 传输 redesign（HTTP/SSE） |
-| [`ci-jenkins.md`](ci-jenkins.md) | CI/CD 流水线 |
-| [`e2e-real-env.md`](e2e-real-env.md) | 真环境 E2E 操作手册 |
-| [`../proto/messages.md`](../proto/messages.md) | 协议契约 v4（含 §8 HTTP/SSE） |
-| `architecture-review.md` / `quality-*.md` / `*-plan-*.md` | 历史评审与缺陷账本（按日期参考） |
+文档总入口（唯一地图）见 [`README.md`](README.md)；历史评审/方案统一在 [`archive/README.md`](archive/README.md)。
+本手册不维护第二份文档清单。
 
 ### 10.2 术语
 

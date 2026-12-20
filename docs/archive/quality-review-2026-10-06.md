@@ -1,5 +1,8 @@
 # KontainKeeper 全量质量评估报告（2026-10-06）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 评估日期：2026-10-06　代码基线：`main` @ `8d7f442`（+ 本轮前端改动，见 §6，尚未提交）
 > 评估范围：`agent/src/kk_agent/`（2,012 行）、`server/src/kk_server/`（3,515 行）、`agent/tests` + `server/tests`（5,498 行）、**`web/src/`（13,687 行 / 129 文件，首轮纳入）**、`Jenkinsfile` + `scripts/` + `deploy/` + 四份 compose、仓库卫生。
 > 方法：四路并行深审（服务端 / Agent / 前端首轮 / 测试-CI-部署）→ 高严重度条目由主线复核（NEW-S1 已做**运行时复现**）→ 全量实测基线复跑 → 与既往三份账本（`quality-review-2026-09-29.md` QR-、`service-optimization-plan.md` S-、`quality-assessment-2026-09-12.md` 目标达成度）逐条对账。

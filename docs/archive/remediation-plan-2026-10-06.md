@@ -1,5 +1,8 @@
 # KontainKeeper 优化方案（2026-10-06）
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 输入：`docs/quality-review-2026-10-06.md`（本轮评估）+ `docs/quality-review-2026-09-29.md`（QR 账本）+ `docs/service-optimization-plan.md`（S 系列）。
 > 编排原则：先修**能让其它判断失真的东西**（门禁、红线、双发），再修**规模退化**（N+1、背压、RSS 预算），最后做**工程卫生**。每条带验收口径。
 > 编号：沿用 QR-；本轮新条目已在评估报告 §3 定稿，这里只做排序与批次。

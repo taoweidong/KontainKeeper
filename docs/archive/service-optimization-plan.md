@@ -1,5 +1,8 @@
 # 服务端（kk_server）深度分析与优化方案
 
+> **归档文档（非现行）**：本文为历史记录或专项分析，已冻结不再维护；现行口径见 [docs 文档中心](../README.md)，归档清单见 [archive/README.md](README.md)。
+
+
 > 分析范围：`server/src/kk_server/` 全量（models / services / controllers / main / config / logsetup），
 > 以 services 层（`mqtt_bridge.py`）与存储层（`models/store.py`）为重点。
 > 基线：`pytest server/tests` 170 passed / 4 skipped（无 Broker 时集成用例跳过，符合预期）。
