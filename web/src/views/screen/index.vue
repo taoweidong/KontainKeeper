@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, provide, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useEventListener, useFullscreen, useNow } from "@vueuse/core";
 import { ageText, syncReadout } from "@/utils/kk";
@@ -13,7 +13,7 @@ import {
 } from "./utils/aggregate";
 import { useScreenFocus } from "./utils/focus";
 import { useScreenData } from "./utils/hook";
-import { useScreenScale } from "./utils/scale";
+import { DESIGN_H, DESIGN_W, useScreenScale } from "./utils/scale";
 import type { HostView } from "./utils/state";
 import FleetTrend from "./components/FleetTrend.vue";
 import GroupResources from "./components/GroupResources.vue";
@@ -25,9 +25,11 @@ import ResourceLevels from "./components/ResourceLevels.vue";
 import ResourceRank from "./components/ResourceRank.vue";
 import ResourceWall from "./components/ResourceWall.vue";
 
-/** 数据大屏：独立全屏顶级路由（不套 Layout，见 router/modules/remaining.ts）。
+/** 数据大屏：独立全屏顶级路由（不套 Layout，由 RBAC 内置菜单 Screen 下发给
+ *  有权限的角色，见 models/_store_rbac.py；未授权角色不注册该路由）。
  *
- *  画面固定 1920×1080 设计稿，整块舞台等比缩放居中（utils/scale.ts）。
+ *  画面固定 1920×1080 设计稿：全屏时整块等比缩放居中；浏览器窗口内（未全屏）
+ *  按窗口宽度等比铺满左右，高度不够时纵向滚动（utils/scale.ts）。
  *  单机详情是两段式：点主机先在底部横带出摘要，点「放大」或开轮播后
  *  由 HostStage 接管整个中段（左右两栏收起，底部回到机队趋势）；
  *  「返回机队」回到热力墙并保留选中。 */
@@ -65,7 +67,18 @@ const {
 const { expanded, autoRotate, select, clearSelect, expand, collapse } =
   useScreenFocus(selectedPod, onlinePods);
 
-const { scale, box } = useScreenScale();
+const screenRoot = ref<HTMLElement | null>(null);
+const { isFullscreen, toggle } = useFullscreen();
+const { scale, box } = useScreenScale(DESIGN_W, DESIGN_H, {
+  mode: () => (isFullscreen.value ? "fit" : "fill-width"),
+  target: screenRoot
+});
+// 进出全屏时从画面顶部开始展示，不继承窗口态的滚动位置
+watch(isFullscreen, () => {
+  nextTick(() => {
+    if (screenRoot.value) screenRoot.value.scrollTop = 0;
+  });
+});
 // 图表实例按舞台缩放倍数出图（4K 放大后不发虚），经 provide 下发。
 // 缩放倍数做 150ms 防抖：拖窗口时 scale 每帧都变，每变一次 9 个 ECharts 实例
 // 都要 dispose + 重建；舞台 CSS 的 transform 仍逐帧跟手，图表在停下来后重建一次。
@@ -129,8 +142,6 @@ const msgText = computed(() => {
     : `最近消息 ${ageText(age)}`;
 });
 
-const { isFullscreen, toggle } = useFullscreen();
-
 function backToApp() {
   router.push("/");
 }
@@ -144,7 +155,11 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
 </script>
 
 <template>
-  <div class="kk-screen">
+  <div
+    ref="screenRoot"
+    class="kk-screen"
+    :class="{ 'kk-screen--windowed': !isFullscreen }"
+  >
     <div class="kk-screen__stage" :style="box">
       <header class="kk-hd">
         <h1 class="kk-hd__title">KontainKeeper 机队监控</h1>

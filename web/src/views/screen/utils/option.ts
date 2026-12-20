@@ -13,21 +13,22 @@ const NUM_FONT =
 
 const GB = 1024;
 
-/** 图表刻度字号取全站五档里的 12（大屏样式同一套刻度；见 screen.scss 的 --sc-fs-*） */
-const axisLabel = { color: SCREEN_CHART_COLORS.text, fontSize: 12 };
+/** 图表刻度与图例统一用 14（页面辅助文字档），避免缩放到窗口后难以辨认 */
+const axisLabel = { color: SCREEN_CHART_COLORS.text, fontSize: 14 };
 const axisLine = { lineStyle: { color: SCREEN_CHART_COLORS.axisLine } };
 const splitLine = { lineStyle: { color: SCREEN_CHART_COLORS.splitLine } };
 
 /** 「资源分布」小直方图：纵向柱状，第一档在最左，柱色取该档的色阶。
  *  容器只有 50 来像素高，六个档位标签只能沿 x 轴排开——横条形态下每行不到
  *  9px，11px 的标签比行还高，会与条错位（1920 实测）。
- *  刻度 12px：底边留 20（12 字高 + 4 margin + 4 余量），顶边 14 给台数标签。 */
+ *  刻度 14px：底边留 22（14 字高 + 4 margin + 4 余量）；顶边 18 给柱顶台数标签
+ *  （14 字高 + distance 2 + 2 余量），标签不贴画布顶被裁掉。 */
 export function buildHistOption(
   counts: number[],
   labels: string[]
 ): EChartsCoreOption {
   return {
-    grid: { left: 2, right: 2, top: 14, bottom: 20 },
+    grid: { left: 2, right: 2, top: 18, bottom: 22 },
     xAxis: {
       type: "category",
       data: labels,
@@ -52,8 +53,9 @@ export function buildHistOption(
         label: {
           show: true,
           position: "top",
+          distance: 2,
           color: SCREEN_CHART_COLORS.text,
-          fontSize: 12,
+          fontSize: 14,
           fontFamily: NUM_FONT
         }
       }
@@ -71,7 +73,7 @@ export function buildFleetTrendOption(
       trigger: "axis",
       backgroundColor: SCREEN_CHART_COLORS.tooltipBg,
       borderColor: SCREEN_CHART_COLORS.tooltipBorder,
-      textStyle: { color: SCREEN_CHART_COLORS.text },
+      textStyle: { color: SCREEN_CHART_COLORS.text, fontSize: 14 },
       valueFormatter: (v: number | null) =>
         v === null || v === undefined ? "—" : v.toFixed(1)
     },
@@ -82,9 +84,9 @@ export function buildFleetTrendOption(
       icon: "roundRect",
       itemWidth: 14,
       itemHeight: 8,
-      textStyle: { color: SCREEN_CHART_COLORS.text, fontSize: 12 }
+      textStyle: { color: SCREEN_CHART_COLORS.text, fontSize: 14 }
     },
-    grid: { left: 48, right: 64, top: 34, bottom: 26 },
+    grid: { left: 52, right: 68, top: 36, bottom: 28 },
     xAxis: {
       type: "category",
       boundaryGap: false,

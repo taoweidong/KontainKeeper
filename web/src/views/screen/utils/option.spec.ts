@@ -85,6 +85,18 @@ describe("buildHistOption：资源分布直方图", () => {
 });
 
 describe("buildFleetTrendOption：机队滚动趋势", () => {
+  it("刻度、图例与提示字号统一为 14，缩小到窗口后仍可读", () => {
+    const opt = buildFleetTrendOption(
+      [{ ts: 1, cpuAvg: 10, memSumMb: 1024 }],
+      String
+    ) as any;
+    expect(opt.xAxis.axisLabel.fontSize).toBe(14);
+    expect(opt.yAxis[0].axisLabel.fontSize).toBe(14);
+    expect(opt.yAxis[1].axisLabel.fontSize).toBe(14);
+    expect(opt.legend.textStyle.fontSize).toBe(14);
+    expect(opt.tooltip.textStyle.fontSize).toBe(14);
+  });
+
   it("x 轴文案由注入的 fmt 产生；CPU 均值与内存合计各走一条轴", () => {
     const opt = buildFleetTrendOption(
       [
@@ -118,6 +130,20 @@ describe("buildFleetTrendOption：机队滚动趋势", () => {
     expect(opt.series[1].data).toEqual([3072]);
     expect(opt.yAxis[1].axisLabel.formatter).toBe("{value}GB");
     expect(opt.yAxis[0].max).toBe(100);
+  });
+});
+
+describe("buildHistOption：直方图刻度字号", () => {
+  it("刻度与柱顶标签都用 14，网格为更大的字留出空间", () => {
+    const opt = buildHistOption(
+      [1, 0, 0, 0, 0, 2],
+      ["a", "b", "c", "d", "e", "f"]
+    ) as any;
+    expect(opt.xAxis.axisLabel.fontSize).toBe(14);
+    expect(opt.series[0].label.fontSize).toBe(14);
+    expect(opt.series[0].label.distance).toBe(2);
+    expect(opt.grid.top).toBeGreaterThanOrEqual(18);
+    expect(opt.grid.bottom).toBeGreaterThanOrEqual(22);
   });
 });
 

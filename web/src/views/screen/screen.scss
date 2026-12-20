@@ -69,6 +69,9 @@
   inset: 0;
   z-index: 1;
   overflow: hidden;
+  font-family:
+    "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", Arial, sans-serif;
   font-size: var(--sc-fs-14);
   line-height: 1.5;
   color: var(--sc-text);
@@ -84,6 +87,22 @@
   button {
     font: inherit;
     color: inherit;
+  }
+
+  /* 未全屏时铺满左右宽度，高度超出舞台时纵向滚动；全屏保持舞台整屏展示 */
+  &--windowed {
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--sc-line-dim) transparent;
+    scrollbar-width: thin;
+
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--sc-line-dim);
+    }
   }
 }
 
@@ -169,7 +188,7 @@
 }
 
 .kk-screen .kk-hd__date {
-  font-size: var(--sc-fs-14);
+  font-size: var(--sc-fs-16);
   color: var(--sc-dim);
 }
 
@@ -185,7 +204,7 @@
   display: flex;
   gap: var(--sc-sp-16);
   align-items: center;
-  font-size: var(--sc-fs-14);
+  font-size: var(--sc-fs-16);
 }
 
 .kk-screen .kk-hd__item {
@@ -223,7 +242,8 @@
 }
 
 .kk-screen .kk-kpi__label {
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
+  line-height: 18px;
   color: var(--sc-dim);
 }
 
@@ -247,7 +267,7 @@
 
 .kk-screen .kk-kpi__unit {
   margin-left: 4px;
-  font-size: var(--sc-fs-14);
+  font-size: var(--sc-fs-16);
   font-weight: 400;
   color: var(--sc-dim);
 }
@@ -255,7 +275,8 @@
 .kk-screen .kk-kpi__sub {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
+  line-height: 18px;
   color: var(--sc-dim);
   white-space: nowrap;
 }
@@ -305,7 +326,7 @@
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--sc-fs-16);
+  font-size: var(--sc-fs-18);
   font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -378,7 +399,7 @@
 .kk-screen .kk-chip {
   height: 24px;
   padding: 0 var(--sc-sp-12);
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
   color: var(--sc-dim);
   cursor: pointer;
   background: transparent;
@@ -414,7 +435,7 @@
 .kk-screen .kk-tag {
   height: 24px;
   padding: 0 var(--sc-sp-12);
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
   color: var(--sc-warn);
   white-space: nowrap;
   cursor: pointer;
@@ -474,7 +495,7 @@
 }
 
 .kk-screen .kk-lv__label {
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
   color: var(--sc-dim);
 }
 
@@ -626,7 +647,7 @@
   align-items: center;
   height: 32px;
   margin-top: var(--sc-sp-8);
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
   color: var(--sc-dim);
 }
 
@@ -675,7 +696,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding-top: var(--sc-sp-8);
+  padding-top: var(--sc-sp-4);
 
   & + & {
     border-top: 1px dashed var(--sc-line-faint);
@@ -685,8 +706,8 @@
 .kk-screen .kk-hist__hd {
   display: flex;
   justify-content: space-between;
-  font-size: var(--sc-fs-14);
-  line-height: 18px;
+  font-size: var(--sc-fs-16);
+  line-height: 20px;
 }
 
 .kk-screen .kk-hist__name {
@@ -969,7 +990,7 @@
   gap: var(--sc-sp-8);
   align-items: baseline;
   margin-bottom: var(--sc-sp-8);
-  font-size: var(--sc-fs-14);
+  font-size: var(--sc-fs-16);
   font-weight: 600;
 }
 
@@ -1353,7 +1374,7 @@
 .kk-screen .kk-btn {
   height: 24px;
   padding: 0 12px;
-  font-size: var(--sc-fs-12);
+  font-size: var(--sc-fs-14);
   color: var(--sc-line);
   white-space: nowrap;
   cursor: pointer;

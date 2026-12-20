@@ -87,6 +87,13 @@ function screenClasses(): Map<string, Set<string>> {
 }
 
 describe("screen.scss 作用域", () => {
+  it("窗口态允许纵向滚动铺满宽度，全屏态保持整屏不滚动", () => {
+    expect(screenScss).toMatch(/overflow:\s*hidden/);
+    expect(screenScss).toMatch(
+      /&--windowed\s*\{[\s\S]*?overflow:\s*hidden\s+auto/
+    );
+  });
+
   it("源文件确实读到了（否则下面两条断言平凡成立）", () => {
     expect(screenScss).toContain("--sc-bg:");
     expect(screenSource.length).toBeGreaterThan(10);
