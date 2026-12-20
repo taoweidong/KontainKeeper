@@ -207,6 +207,13 @@ onBeforeUnmount(() => {
         <el-descriptions-item label="Agent 版本">{{
           detail.agent_ver || "-"
         }}</el-descriptions-item>
+        <!-- 默认上报身份字段：hostname 是真实系统主机名，工号未配置时为 8 位模拟值 -->
+        <el-descriptions-item label="Hostname">{{
+          detail.hostname || "-"
+        }}</el-descriptions-item>
+        <el-descriptions-item label="用户工号">{{
+          detail.employee_id || "-"
+        }}</el-descriptions-item>
         <el-descriptions-item label="上报间隔"
           >{{ detail.hb_interval }} 秒</el-descriptions-item
         >

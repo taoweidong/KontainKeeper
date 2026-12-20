@@ -86,6 +86,23 @@ async def test_unknown_view_is_rejected(api):
     assert r.status_code == 400 and "view" in r.json()["detail"]
 
 
+async def test_identity_fields_exposed_in_list_and_detail(api):
+    """默认上报身份字段从列表摘要与详情两处下发，前端一套类型两用。"""
+    await api.store.set_online("id-host", True, image="img:1", agent_ver="0.4.0",
+                               hostname="real-node-01", employee_id="E202601")
+    await api.store.record_hb("id-host", {"interval": 60, "metrics": {"cpu": 1.0}})
+
+    r = await api.client.get("/api/containers", params={"view": "summary"})
+    assert r.status_code == 200, r.text
+    row = next(i for i in r.json()["items"] if i["pod"] == "id-host")
+    assert row["hostname"] == "real-node-01" and row["employee_id"] == "E202601"
+
+    d = await api.client.get("/api/containers/id-host")
+    assert d.status_code == 200, d.text
+    body = d.json()
+    assert body["hostname"] == "real-node-01" and body["employee_id"] == "E202601"
+
+
 # ---- QR-S36：v4 筛选/排序的服务端入口 ----
 
 async def _seed_meta(store, pod, group="", host_type="metal", unhealthy=0,

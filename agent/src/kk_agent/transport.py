@@ -31,6 +31,7 @@ import paho.mqtt.client as mqtt
 
 from . import config as kk_config
 from . import hostinfo
+from . import identity
 
 PROTO = mqtt.MQTTv311
 QOS_HB = 0
@@ -150,6 +151,11 @@ class Transport:
         self.env = hostinfo.host_env()
         self.group = str(cfg.get("group") or "")
         self.labels = dict(cfg.get("labels") or {})
+        # 默认上报的身份字段（与 agent_ver 同级）：只在启动时解析并缓存一次。
+        # hostname 取真实系统主机名（与 env.hostname 同源），工号走 provider 链，
+        # 配置缺失/读取失败时回退 8 位数字模拟值。逐心跳重算会让前端看到的身份漂移。
+        self.hostname = identity.resolve_hostname(cfg, self.env)
+        self.employee_id = identity.resolve_employee_id(cfg)
         # 能力声明：v4 先只**上报**，服务端那侧的「这台机器干不了就别发」门禁尚未接入
         # （眼下 shell 由 Agent 侧 allow_shell 自己拦）。目前只声明 shell；docker
         # 能力随 v4 之后的容器阶段接入。
@@ -215,6 +221,10 @@ class Transport:
             "ip": self.ip,
             "agent_ver": kk_config.AGENT_VER,
             "proto_ver": kk_config.PROTO_VER,
+            # 默认上报身份字段：LWT 与常规 status 同形（will 也走这个方法构造），
+            # 服务端在离线帧上不落库，但帧格式必须一致。
+            "hostname": self.hostname,
+            "employee_id": self.employee_id,
             "image": self.cfg.get("image", ""),
             "interval": self.cfg.get("interval", 60),
             "reason": reason,
@@ -343,6 +353,9 @@ class Transport:
             "ts": int(time.time()),
             "interval": self.cfg["interval"],
             "agent_ver": kk_config.AGENT_VER,
+            # 与 status 同源同值：身份字段属于默认上报数据，不受 KK_HB_ITEMS 精简影响
+            "hostname": self.hostname,
+            "employee_id": self.employee_id,
             "metrics": metrics,
             "custom": custom or {},
         }, ensure_ascii=False, separators=(",", ":"))

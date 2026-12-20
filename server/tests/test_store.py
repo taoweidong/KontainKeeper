@@ -140,6 +140,38 @@ async def test_hb_without_ip_keeps_the_status_ip(store):
     assert (await store.get_container("pod-ip"))["ip"] == "10.0.0.10"
 
 
+async def test_default_identity_fields_persisted_and_survive_offline(store):
+    """默认上报的 hostname / 工号在 status 上线帧落库，离线帧不得抹掉。
+
+    与 v4 元信息同款口径：LWT 可能不带这两个字段，拿空值覆盖已落库的身份会让
+    前端在主机掉线瞬间丢失 hostname/工号。摘要列也必须带上，列表页才不用二次查。
+    """
+    await store.set_online("pod-id", True, image="img", agent_ver="0.4.0",
+                           hostname="real-node-01", employee_id="E202601")
+    row = await store.get_container("pod-id")
+    assert row["hostname"] == "real-node-01" and row["employee_id"] == "E202601"
+
+    rows = await store.list_containers("summary")
+    assert any(r["pod"] == "pod-id" and r["hostname"] == "real-node-01"
+               and r["employee_id"] == "E202601" for r in rows)
+
+    await store.set_online("pod-id", False)   # 模拟不带身份字段的 LWT
+    row = await store.get_container("pod-id")
+    assert row["hostname"] == "real-node-01" and row["employee_id"] == "E202601"
+
+    # 与 Agent 侧 _clip 同宽：MySQL 严格模式下超长值不能让整帧落库失败
+    await store.set_online("pod-id", True, hostname="H" * 200, employee_id="E" * 100)
+    row = await store.get_container("pod-id")
+    assert len(row["hostname"]) == 78 and len(row["employee_id"]) == 32
+
+
+async def test_keyword_search_covers_identity_fields(store):
+    """hostname / 工号是主机身份，总览页关键字搜索要能命中。"""
+    await store.set_online("pod-kw", True, hostname="build-node-7", employee_id="E202601")
+    assert [r["pod"] for r in await store.list_containers(keyword="build-node")] == ["pod-kw"]
+    assert [r["pod"] for r in await store.list_containers(keyword="E2026")] == ["pod-kw"]
+
+
 async def test_status_reason_persisted_and_lwt_does_not_clobber_updating(store):
     """B6.1：status 的 reason 要落库；Broker 补发的空 reason(LWT) 不得抹掉刚写的 updating。
 
@@ -241,12 +273,13 @@ async def test_summary_view_written_with_heartbeat(store):
     # 磁盘告警取的是「最满的那块盘」，不是第一块
     assert row["disk_pct"] == 91.0
     # v4 起摘要视图多带标量与小 JSON（类型/分组/能力/Docker 摘要/协议版本），
-    # 换掉总览页的第二次查询；last_metrics 与 labels（运维可写大）仍留在详情侧。
+    # 默认上报的 hostname / 工号也是列表列；last_metrics 与 labels（运维可写大）
+    # 仍留在详情侧。
     assert set(row) == {"pod", "image", "agent_ver", "hb_interval", "online",
                         "last_seen", "cpu", "mem_mb", "disk_pct", "status_reason",
                         "host_type", "os_name", "ip", "group_name", "caps",
                         "docker_total", "docker_running", "docker_unhealthy",
-                        "proto_ver"}, \
+                        "proto_ver", "hostname", "employee_id"}, \
         "摘要视图不该把 last_metrics / labels 这种大字段带出来"
 
 

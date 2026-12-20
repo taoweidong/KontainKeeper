@@ -17,6 +17,10 @@ export type HostMeta = {
   os_name: string;
   ip: string;
   group_name: string;
+  /** 默认上报：Agent 所在机器的真实系统主机名（区别于 pod 这个平台唯一标识） */
+  hostname: string;
+  /** 默认上报：当前机器用户工号；Agent 未配置时回退为 8 位数字模拟值 */
+  employee_id: string;
   /** 该主机上报帧的协议版本；3 = 仍在兼容窗口内，服务端重启后 proto_v3_received 归零才可关窗 */
   proto_ver: number | null;
   docker_total: number;

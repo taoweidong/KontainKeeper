@@ -71,6 +71,11 @@ containers = Table(
     Column("docker_unhealthy", Integer, nullable=False, server_default="0"),
     # 该主机上报的协议版本：兼容窗口期据此把「待升级」标出来
     Column("proto_ver", Integer, nullable=False, server_default="3"),
+    # 默认上报的身份字段（status/hb 两帧都带，与 agent_ver 同级）：
+    # hostname 取 Agent 所在机器的真实系统主机名，employee_id 是当前机器用户工号
+    # （Agent 侧配置缺失/读取失败时回退 8 位数字模拟值）。列宽与 Agent 侧 _clip 对齐。
+    Column("hostname", String(78), nullable=False, server_default=""),
+    Column("employee_id", String(32), nullable=False, server_default=""),
 )
 
 heartbeats = Table(
@@ -281,7 +286,8 @@ ONLINE_GRACE = 180
 _SUMMARY_COLS = ["pod", "image", "agent_ver", "hb_interval", "online",
                  "last_seen", "cpu", "mem_mb", "disk_pct", "status_reason",
                  "host_type", "os_name", "ip", "group_name", "caps",
-                 "docker_total", "docker_running", "docker_unhealthy", "proto_ver"]
+                 "docker_total", "docker_running", "docker_unhealthy", "proto_ver",
+                 "hostname", "employee_id"]
 
 # 既有库补列清单：create_all 不会给已存在的表加列，升级后必须自己 ALTER。
 # 类型写三库都认的写法（DOUBLE PRECISION / BIGINT），避免再分支。
@@ -306,6 +312,9 @@ _ADD_COLUMNS = {
                       ("docker_running", "INTEGER DEFAULT 0"),
                       ("docker_unhealthy", "INTEGER DEFAULT 0"),
                       ("proto_ver", "INTEGER DEFAULT 3"),
+                      # 默认上报身份字段：存量库补列后为空串，下次 status 上线帧覆盖
+                      ("hostname", "VARCHAR(78) DEFAULT ''"),
+                      ("employee_id", "VARCHAR(32) DEFAULT ''"),
                       # 单机告警上限：NULL = 未自定义（磁盘回落全局 85），可空整数
                       ("mem_limit", "INTEGER"),
                       ("disk_limit", "INTEGER")],

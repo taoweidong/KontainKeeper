@@ -6,7 +6,9 @@ import { UNKNOWN_TYPE, dash, groupName, sumNet } from "../utils/aggregate";
 
 /** 选中主机的基本信息：类型 / 分组 / IP / 系统与内核 / Agent 版本 / 运行时长 / 网络。
  *  横带里竖排成表，大图里并成标题行的一行（bar）。没读到的项一律「—」；
- *  内存与上限的读数在内存块里，这里不重复。 */
+ *  内存与上限的读数在内存块里，这里不重复。
+ *  默认上报的 hostname / 工号只在横带竖排里加两项：大图标题行纵向空间留给用户，
+ *  且那里已有 pod 标题，重复展示身份只会挤掉资源块。 */
 const props = withDefaults(
   defineProps<{ detail: HostDetail | null; bar?: boolean }>(),
   { bar: false }
@@ -31,10 +33,17 @@ function rate(v: number | null): string {
 
 const items = computed(() => {
   const net = sumNet(m.value.net);
+  const identity = props.bar
+    ? []
+    : [
+        { k: "Hostname", v: props.detail?.hostname || "—" },
+        { k: "工号", v: props.detail?.employee_id || "—" }
+      ];
   return [
     { k: "类型", v: typeText.value },
     { k: "分组", v: props.detail ? groupName(props.detail) : "—" },
     { k: "IP", v: props.detail?.ip || "—" },
+    ...identity,
     { k: "系统", v: osText.value },
     { k: "Agent", v: props.detail?.agent_ver || "—" },
     {

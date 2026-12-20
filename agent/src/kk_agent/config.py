@@ -75,6 +75,9 @@ def load(env=None, **overrides):
         # group 是单值长串维度（一个组），labels 是 k=v 多值维度（可多维筛选）
         "group": env.get("KK_GROUP", "").strip()[:64],
         "labels": _parse_labels(env.get("KK_LABELS", "")),
+        # 当前机器用户工号（默认上报字段）：配了就用真实工号，缺省时由
+        # identity.resolve_employee_id 回退为 8 位数字模拟值。长度与服务端列宽对齐。
+        "employee_id": env.get("KK_EMPLOYEE_ID", "").strip()[:32],
 
         # ---- 采集 ----
         "interval": max(1, _int("KK_INTERVAL", 60)),

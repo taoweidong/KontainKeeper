@@ -6,6 +6,7 @@
 - LWT / 持久会话 / client_id 稳定性（Broker 靠它认人并保留离线队列）
 """
 import json
+import re
 import threading
 import time
 
@@ -459,6 +460,52 @@ def test_hb_frame_always_carries_agent_ver(monkeypatch):
     tr.publish_status(True, "online")
     st = json.loads(fake.published[-1]["payload"])
     assert st["agent_ver"] == AGENT_VER, "status 与 hb 必须同源同值"
+
+
+# ---- 默认上报的身份字段（status / hb / LWT 三处同形）----
+
+def test_status_and_hb_always_carry_identity_fields(monkeypatch):
+    """hostname / employee_id 与 agent_ver 同级：两帧都带且同源同值。
+
+    只采一项指标也不影响它们——身份属于默认上报数据，不是可选的采集项。
+    """
+    tr, fake = make_transport(monkeypatch, connected=True,
+                              cfg={"employee_id": "E12345"})
+    tr.publish_hb({"cpu": 1.0})
+    hb = json.loads(fake.published[-1]["payload"])
+    tr.publish_status(True, "online")
+    st = json.loads(fake.published[-1]["payload"])
+    for frame in (hb, st):
+        assert frame["hostname"] == tr.hostname and frame["hostname"]
+        assert frame["employee_id"] == "E12345"
+
+
+def test_identity_fields_stable_across_heartbeats(monkeypatch):
+    """工号在进程内恒定：启动时解析一次，不能逐心跳换号让前端身份漂移。"""
+    tr, fake = make_transport(monkeypatch, connected=True)
+    for cpu in (1.0, 2.0, 3.0):
+        tr.publish_hb({"cpu": cpu})
+    ids = [json.loads(p["payload"])["employee_id"] for p in fake.published]
+    assert len(set(ids)) == 1, ids
+    assert re.fullmatch(r"[1-9]\d{7}", ids[0]), ids[0]
+
+
+def test_will_carries_identity_fields(monkeypatch):
+    """LWT 由 _status_payload 构造，必须和常规 status 同形——服务端按同一套解析。"""
+    tr, fake = make_transport(monkeypatch, cfg={"employee_id": "E12345"})
+    will = json.loads(fake.will["payload"])
+    assert will["online"] is False
+    assert will["hostname"] == tr.hostname
+    assert will["employee_id"] == "E12345"
+
+
+def test_hostname_comes_from_system_env(monkeypatch):
+    """默认上报的 hostname 是真实系统主机名，不是平台上可覆盖的 Agent 标识 host。"""
+    monkeypatch.setattr(tp.hostinfo, "host_env", lambda: {"hostname": "real-node-01"})
+    tr, fake = make_transport(monkeypatch, connected=True)
+    tr.publish_hb({"cpu": 1.0})
+    assert json.loads(fake.published[-1]["payload"])["hostname"] == "real-node-01"
+    assert tr.host == "web-01", "原 host 字段不受影响，保持兼容"
 
 
 # ---- 鉴权与 TLS 分支（QR29-A3：部署文档列的可选加固路径，此前零覆盖）----

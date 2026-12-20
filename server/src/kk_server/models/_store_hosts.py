@@ -156,7 +156,10 @@ def _host_filters(group=None, host_type=None, docker_unhealthy=None,
         conds.append(or_(containers.c.pod.contains(like, autoescape=True),
                         containers.c.image.contains(like, autoescape=True),
                         containers.c.os_name.contains(like, autoescape=True),
-                        containers.c.group_name.contains(like, autoescape=True)))
+                        containers.c.group_name.contains(like, autoescape=True),
+                        # 身份字段也是主机检索入口：运维按工号/hostname 找机器
+                        containers.c.hostname.contains(like, autoescape=True),
+                        containers.c.employee_id.contains(like, autoescape=True)))
     return conds
 
 
@@ -196,7 +199,8 @@ class _StoreHostsMixin:
 
     async def set_online(self, pod, online, ts=None, image="", agent_ver="",
                          reason="", ip="", env=None, group="", labels=None,
-                         caps=None, proto_ver=None, docker=None):
+                         caps=None, proto_ver=None, docker=None,
+                         hostname="", employee_id=""):
         """在线真相来自 Broker：上线是 retained status，下线是 LWT 或优雅 stop。
 
         reason 是 Agent 自报的状态原因（B6.1：自更新前自报 reason=updating）。LWT
@@ -206,6 +210,7 @@ class _StoreHostsMixin:
         v4 起 status 帧另带主机元信息（env/group/labels/caps/proto_ver/docker 摘要），
         全部**只在上线路径落库**：离线帧可能是 LWT（Broker 在断连后补发，字段可能缺失
         或来自旧版本 Agent），拿旧数据覆盖新元信息只会把机队视图改脏。
+        默认上报的 hostname / employee_id 同理——离线帧不覆盖。
         """
         srv = int(time.time())
         try:
@@ -227,6 +232,9 @@ class _StoreHostsMixin:
             "arch": _clip(env.get("arch"), 20),
             "ip": _clip(ip, 64),
             "group_name": _clip(group, 64),
+            # 默认上报身份字段：与 Agent 侧 _clip 同宽，坏值收敛为空串而非整帧失败
+            "hostname": _clip(hostname, 78),
+            "employee_id": _clip(employee_id, 32),
             "labels": _jtext(labels if isinstance(labels, dict) else {}),
             "caps": _jtext(caps if isinstance(caps, dict) else {}),
         }

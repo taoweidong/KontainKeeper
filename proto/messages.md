@@ -95,6 +95,7 @@ v1 的 WebSocket close code（`4400/4401/4402/4403/4404`）**已随 WS 删除**�
 
 ```json
 {"online":true,"host":"web-01","ip":"10.0.0.5","agent_ver":"0.4.0","proto_ver":4,
+ "hostname":"web-01","employee_id":"E202601",
  "image":"vscode-server:1.2","interval":60,"reason":"online","ts":1690000000,
  "env":{"os":"Ubuntu 22.04.3 LTS","kernel":"5.15.0-118","arch":"x86_64",
         "virt":"vm","in_container":false,"runtime":"","hostname":"web-01",
@@ -109,6 +110,7 @@ v1 的 WebSocket close code（`4400/4401/4402/4403/4404`）**已随 WS 删除**�
 | `host` | 主机标识 |
 | `ip` | 自报出口 IP（`KK_ADVERTISE_IP` 覆盖 > 自动探测），服务端按 `KK_AGENT_IPS` 白名单校验；探测失败为空串（将被拒） |
 | `proto_ver` | 必须落在服务端兼容窗口内：当前接受 `3` 或 `4`，配 `KK_DROP_PROTO_V3=1` 后只接受 `4`（§3.1.1） |
+| `hostname` / `employee_id` | **默认上报身份字段**（与 `agent_ver` 同级）：`hostname` 是 Agent 所在机器的真实系统主机名（`socket.gethostname`，与 `env.hostname` 同源但位于顶层），`employee_id` 是当前机器用户工号（`KK_EMPLOYEE_ID` 读取真实值，缺失/读取失败回退 8 位数字模拟串）。status / hb 两帧都带，不受 `KK_HB_ITEMS` 精简影响；服务端只在 status 上线帧落库，离线帧不覆盖 |
 | `reason` | 可读原因：`online` / `offline` / `updating`（自更新前自报）/ LWT 触发时为空 |
 | `ts` | Unix 秒 |
 | `env` / `group` / `labels` / `caps` / `docker` | **v4 新增，全部可选**，见 §3.1.1 |
@@ -123,7 +125,9 @@ v1 的 WebSocket close code（`4400/4401/4402/4403/4404`）**已随 WS 删除**�
 ### 3.1.1 v4 元信息字段与兼容窗口
 
 v4 只往 `status` 帧里**加可选字段**，不删不改语义——这是兼容窗口成立的前提：帧结构
-没变，服务端只是少读几个键而已。
+没变，服务端只是少读几个键而已。顶层的 `hostname` / `employee_id` 同样按可选新增字段
+处理（老 Agent 不带即缺省空串，不抬 `PROTO_VER`），但它们属于**默认上报**而非 v4 元信息：
+两帧都带，见 §3.2。
 
 | 字段 | 类型 | 内容 | 缺省与容错 |
 |---|---|---|---|
@@ -153,6 +157,7 @@ v4 只往 `status` 帧里**加可选字段**，不删不改语义——这是兼
 
 ```json
 {"host":"web-01","ip":"10.0.0.5","ts":1690000000,"interval":60,"agent_ver":"0.3.0",
+ "hostname":"web-01","employee_id":"E202601",
  "metrics":{
    "cpu":3.2,
    "load":"0.12 0.34 0.56",
@@ -169,10 +174,10 @@ v4 只往 `status` 帧里**加可选字段**，不删不改语义——这是兼
 ```
 
 - 默认 60s 一帧，带 ±10% 抖动（`random.uniform(0.9, 1.1)`，用于打散 500 台峰值）。
-- `agent_ver` 是**无条件字段**（与 §3.1 status 帧同义，需求①「版本作为默认上报数据」）：
-  **不受 `KK_HB_ITEMS` 精简影响** —— 被砍掉的只有 `metrics` 里的采集项。此前的文档只
-  在 status 帧列出它，实现里却两帧都带；现在把「默认上报」从实现细节提升为契约，
-  免得日后有人优化帧体积时先砍它。
+- `agent_ver`、`hostname`、`employee_id` 是**无条件字段**（与 §3.1 status 帧同义）：
+  **不受 `KK_HB_ITEMS` 精简影响** —— 被砍掉的只有 `metrics` 里的采集项。文档早先把
+  「默认上报」从实现细节提升为契约，就是免得日后有人优化帧体积时先砍它们。三个字段
+  在进程启动时各解析一次并缓存，逐心跳原样携带，保证前端看到的身份与版本不漂移。
 - `custom` 为自定义采集插件输出，可缺省；插件 `collect()` 超时（默认 5s，
   `KK_PLUGIN_TIMEOUT`）**或输出不可 JSON 序列化**（QR-A11：在 collect 出口即拦，
   若拖到 publish_hb 的 `json.dumps` 才失败会让整帧心跳每周期一起丢）均按失败

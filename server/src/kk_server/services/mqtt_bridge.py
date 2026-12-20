@@ -406,7 +406,10 @@ class MqttBridge:
             labels=body.get("labels") if isinstance(body.get("labels"), dict) else {},
             caps=body.get("caps") if isinstance(body.get("caps"), dict) else {},
             proto_ver=proto,
-            docker=body.get("docker") if isinstance(body.get("docker"), dict) else {})
+            docker=body.get("docker") if isinstance(body.get("docker"), dict) else {},
+            # 默认上报身份字段：status/hb 两帧都带，这里从 status 落到主机记录
+            hostname=body.get("hostname") or "",
+            employee_id=body.get("employee_id") or "")
         self._bump("status")
         if online:
             # 状态帧是升级成功与否的**权威佐证**：execv 前的回执帧可能来不及发出，

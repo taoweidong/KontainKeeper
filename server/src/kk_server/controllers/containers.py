@@ -40,6 +40,9 @@ def _host_meta(row):
         "os_name": row.get("os_name") or "",
         "ip": row.get("ip") or "",
         "group_name": row.get("group_name") or "",
+        # 默认上报身份字段：hostname 取真实系统主机名，employee_id 为机器用户工号
+        "hostname": row.get("hostname") or "",
+        "employee_id": row.get("employee_id") or "",
         "proto_ver": row.get("proto_ver"),
         "docker_total": row.get("docker_total") or 0,
         "docker_running": row.get("docker_running") or 0,

@@ -116,10 +116,13 @@ async def _seed(api):
 
 
 async def test_ts_parser_reads_hostmeta(api):
-    """解析器自检：HostMeta 的 9 个字段一个不能少——解析器坏了后面全空转。"""
+    """解析器自检：HostMeta 的 11 个字段一个不能少——解析器坏了后面全空转。
+
+    顺序与 web/src/api/containers.ts 的声明一致（含默认上报的 hostname / employee_id）。
+    """
     assert ts_fields("HostMeta") == [
-        "host_type", "os_name", "ip", "group_name", "proto_ver",
-        "docker_total", "docker_running", "docker_unhealthy", "caps"]
+        "host_type", "os_name", "ip", "group_name", "hostname", "employee_id",
+        "proto_ver", "docker_total", "docker_running", "docker_unhealthy", "caps"]
 
 
 async def test_contract_containers_list(api):

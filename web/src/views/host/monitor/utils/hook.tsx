@@ -491,6 +491,21 @@ export function useMonitor() {
       }
     },
     {
+      // 默认上报身份字段：真实系统主机名 + 当前机器用户工号。
+      // 与 pod（平台唯一标识）分开列——KK_HOST_NAME 可覆盖 pod，两者不同源。
+      label: "身份",
+      minWidth: 150,
+      align: "left",
+      cellRenderer: ({ row }) => (
+        <>
+          <div class="kk-ellipsis" title={row.hostname || ""}>
+            {row.hostname || "-"}
+          </div>
+          <div class="kk-sub kk-num">{row.employee_id || "-"}</div>
+        </>
+      )
+    },
+    {
       label: "系统 / 地址",
       minWidth: 132,
       align: "left",

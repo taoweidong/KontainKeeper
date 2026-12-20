@@ -213,6 +213,8 @@ describe("HostFacts：主机基本信息", () => {
     ip: "10.0.0.8",
     group_name: "华东机房",
     agent_ver: "1.7.0",
+    hostname: "real-node-01",
+    employee_id: "E202601",
     metrics: {
       os: "Ubuntu 22.04.4 LTS",
       kernel: "6.8.0-45-generic",
@@ -224,17 +226,26 @@ describe("HostFacts：主机基本信息", () => {
     }
   } as unknown as HostDetail;
 
-  it("七项信息齐全，网络是各网卡合计", () => {
+  it("横带九项信息齐全（含默认上报身份字段），网络是各网卡合计", () => {
     const w = mount(HostFacts, { props: { detail } });
     const rows = w.findAll(".kk-facts__row");
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(9);
     const text = w.text();
     expect(text).toContain("虚拟机");
     expect(text).toContain("华东机房");
     expect(text).toContain("10.0.0.8");
+    expect(text).toContain("real-node-01");
+    expect(text).toContain("E202601");
     expect(text).toContain("Ubuntu 22.04.4 LTS 6.8.0-45-generic");
     expect(text).toContain("1.7.0");
     expect(text).toContain("下行 2.00 MB/s 上行 0.50 MB/s");
+  });
+
+  it("大图标题行仍七项：身份字段只在横带竖排展示，不挤占资源块", () => {
+    const w = mount(HostFacts, { props: { detail, bar: true } });
+    expect(w.findAll(".kk-facts__row")).toHaveLength(7);
+    expect(w.text()).not.toContain("real-node-01");
+    expect(w.text()).not.toContain("E202601");
   });
 
   it("没读到一律「—」；未知类型归「未知」；bar 形态带修饰类", () => {
