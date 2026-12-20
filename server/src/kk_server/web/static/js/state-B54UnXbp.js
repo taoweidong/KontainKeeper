@@ -1,1 +1,0 @@
-import{i as o}from"./kk-DpaPdCT9.js";function r(t){return t?t.online?"kk-dot--live":t.status_reason==="updating"?"kk-dot--warn":"kk-dot--idle":"kk-dot--idle"}function e(t){return t?o(t):"加载中"}export{e as a,r as h};

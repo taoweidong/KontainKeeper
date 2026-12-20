@@ -1,0 +1,1 @@
+import{n,x as o,w as a,v as c,q as I,t as e,p as t,o as r,R as m,K as i,L as C,M as p}from"./hooks-BTaXGJ8M.js";const E={metal:p,vm:C,container:i},_={cpu:r,mem:t,disk:e,disk_io:I,net:c,proc:a,user:o,sys:n};function S(s){return typeof s=="string"&&!s.includes(":")&&m.has(s)}export{_ as C,E as H,S as m};
