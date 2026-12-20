@@ -160,6 +160,15 @@ function addPathMatch() {
   }
 }
 
+/** 独立全屏动态路由：不带 Layout（不套侧边栏/顶栏），直接注册到 router 顶层。
+ *
+ *  数据大屏是唯一的这类页面：它也在数据库 RBAC 菜单里（未授权时后端不下发，
+ *  直连 /screen 由 404 兜底），但注册时若跟其它菜单一样挂到 Root(Layout) 的
+ *  children 下，会被 Layout 包住并裁剪（实测侧边栏仍显示、1920×1080 舞台被挤出
+ *  视口）。不要把它加回 remaining.ts 的静态路由，否则绕过菜单授权。
+ */
+const TOP_LEVEL_DYNAMIC_ROUTE_NAMES = new Set(["Screen"]);
+
 /** 处理动态路由（后端返回的路由） */
 function handleAsyncRoutes(routeList) {
   if (routeList.length === 0) {
@@ -167,6 +176,12 @@ function handleAsyncRoutes(routeList) {
   } else {
     formatFlatteningRoutes(addAsyncRoutes(routeList)).map(
       (v: RouteRecordRaw) => {
+        if (TOP_LEVEL_DYNAMIC_ROUTE_NAMES.has(v.name as string)) {
+          const { children: _children, ...rest } = v;
+          const flat = rest as RouteRecordRaw;
+          if (!router.hasRoute(flat.name)) router.addRoute(flat);
+          return;
+        }
         // 防止重复添加路由
         if (
           router.options.routes[0].children.findIndex(
@@ -432,5 +447,6 @@ export {
   handleAliveRoute,
   formatTwoStageRoutes,
   formatFlatteningRoutes,
-  filterNoPermissionTree
+  filterNoPermissionTree,
+  handleAsyncRoutes
 };

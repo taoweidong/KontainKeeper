@@ -6,12 +6,12 @@ seed_rbac 幂等种子——同时验证「二次 setup 不报错、不重置管
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from _kk_db import kk_db_env, pg_reset
 
 from kk_server.main import create_app
-from kk_server.models.tables import role_menus
+from kk_server.models.tables import menus, role_menus
 
 ADMIN = "admin"
 PASS = "rbac-pass-1"
@@ -66,7 +66,7 @@ async def test_seed_and_auth_menus(api):
     names = {m["name"] for m in body["menus"]}
     assert {"Welcome", "Home", "Hosts", "HostMonitor", "CommandShell",
             "AuditIndex", "SystemStats", "Rbac", "SysUser", "SysRole",
-            "SysMenu", "SysIpWhitelist", "IpRejects"} <= names
+            "SysMenu", "SysIpWhitelist", "IpRejects", "Screen"} <= names
     # 二阶段：路由注册数据（path/component）随菜单下发，前端据此动态注册
     by_name = {m["name"]: m for m in body["menus"]}
     assert by_name["Welcome"]["path"] == "/welcome"
@@ -75,11 +75,17 @@ async def test_seed_and_auth_menus(api):
     assert by_name["Home"]["component"] == "Layout"
     assert by_name["HostDetail"]["path"] == "/hosts/detail/:pod"
     assert by_name["HostDetail"]["show_link"] is False
+    # 数据大屏是顶级业务菜单（不是 Rbac 子树）：独立全屏路由由菜单下发，
+    # 此前只有静态路由因此侧边栏看不到（用户反馈「没有新增的大屏菜单」）。
+    assert by_name["Screen"]["path"] == "/screen"
+    assert by_name["Screen"]["component"] == "/src/views/screen/index.vue"
+    assert by_name["Screen"]["icon"] == "ep/data-board"
+    assert by_name["Screen"]["show_link"] is True
 
     ops_h = await _make_user(api, "ops1")
     r = await api.client.get("/api/auth/menus", headers=ops_h)
     ops_names = {m["name"] for m in r.json()["menus"]}
-    assert "HostMonitor" in ops_names and "HostUpdate" in ops_names
+    assert {"HostMonitor", "HostUpdate", "Screen"} <= ops_names
     assert not ({"Rbac", "SysUser", "SysRole", "SysMenu",
                  "SysIpWhitelist", "IpRejects"} & ops_names)
     # 登录响应自带角色
@@ -343,3 +349,23 @@ async def test_seed_rbac_backfills_missing_route_columns(api):
     assert row["path"] == "/hosts/monitor"
     assert row["component"].endswith("host/monitor/index.vue")
     assert row["title"] == "旧标题"
+
+
+async def test_seed_backfills_new_builtin_menu_for_existing_operator(api):
+    """存量库升级：新增内置业务菜单 Screen 在 seed 时为既有 operator 补授一次；
+    管理员此前撤销的其他授权不会被重置，事后再撤销 Screen 也不会被重新授予。"""
+    await api.store.update_role("operator", menu_list=["Welcome", "Home"])
+    await api.store._run(
+        delete(role_menus).where(role_menus.c.role == "operator",
+                                 role_menus.c.menu == "Screen"),
+        delete(menus).where(menus.c.name == "Screen"),
+    )
+    await api.store.seed_rbac()
+    ops = {m["name"] for m in await api.store.allowed_menus("operator")}
+    assert "Screen" in ops
+    assert "HostMonitor" not in ops
+    # 管理员事后撤销 Screen 后再次启动 seed：行已存在，授权不得被“自动修复”
+    await api.store.update_role("operator", menu_list=["Welcome", "Home"])
+    await api.store.seed_rbac()
+    ops = {m["name"] for m in await api.store.allowed_menus("operator")}
+    assert "Screen" not in ops

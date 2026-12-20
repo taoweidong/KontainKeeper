@@ -51,6 +51,10 @@ _BUILTIN_MENUS = [
     # operator 经 _OPERATOR_MENUS 自动排除，零授权改动；leaf icon 空串随现有 convention）
     ("SysIpWhitelist", "Rbac", "IP 白名单", "", 4, "/rbac/ip-whitelist", f"{_V}/system/ipwhitelist/index.vue", 1),
     ("IpRejects", "Rbac", "拦截记录", "", 5, "/rbac/ip-rejects", f"{_V}/system/iprejects/index.vue", 1),
+    # 数据大屏：独立全屏页（不套 Layout），但仍是受 RBAC 菜单控制的业务页——
+    # 和其余业务页一样由数据库下发路由，未授权角色的 /screen 不注册（404）。
+    # 导航栏的大屏图标只是快捷入口，显示与否跟随本菜单授权。
+    ("Screen", "", "数据大屏", "ep/data-board", 6, "/screen", f"{_V}/screen/index.vue", 1),
 ]
 
 _BUILTIN_ROLES = [
@@ -91,6 +95,20 @@ class _StoreRbacMixin:
                     name=name, parent=parent, title=title, icon=icon,
                     rank=rank, path=path, component=comp,
                     show_link=show, enabled=1, built_in=1))
+                # 存量库升级：本次新插入的内置业务菜单按 operator 默认授权口径
+                # 补授一次（角色已存在才会走到；新库由下方 _OPERATOR_MENUS 统一授权）。
+                # 只针对本次新增的行，不动管理员已经调整过的其他授权。
+                if name in _OPERATOR_MENUS:
+                    role_row = await self._one(
+                        select(roles.c.name).where(roles.c.name == "operator"))
+                    if role_row is not None:
+                        granted = await self._one(
+                            select(role_menus.c.menu).where(and_(
+                                role_menus.c.role == "operator",
+                                role_menus.c.menu == name)))
+                        if granted is None:
+                            await self._run(insert(role_menus).values(
+                                role="operator", menu=name))
             elif not row["path"] or not row["component"]:
                 # 一阶段升级库（只有展示元数据列）：回填路由注册数据。
                 # 只回填 built_in 行——内置行的 path/component 从不可编辑，

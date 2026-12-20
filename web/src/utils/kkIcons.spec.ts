@@ -22,7 +22,7 @@ describe("menuIconKnown：离线白名单闸（QR1121-W5）", () => {
     expect(menuIconKnown("随便填的")).toBe(false);
   });
 
-  it("8 个已注册菜单图标 true（与后端菜单种子 + offlineIcon 名单对账）", () => {
+  it("9 个已注册菜单图标 true（与后端菜单种子 + offlineIcon 名单对账）", () => {
     const names = [
       "ep/home-filled",
       "ep/monitor",
@@ -30,6 +30,7 @@ describe("menuIconKnown：离线白名单闸（QR1121-W5）", () => {
       "ep/document",
       "ep/odometer",
       "ep/setting",
+      "ep/data-board",
       "ri/search-line",
       "ri/information-line"
     ];

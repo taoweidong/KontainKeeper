@@ -30,17 +30,10 @@ export default [
       showLink: false
     }
   },
-  // 数据大屏：独立全屏页，不套 Layout（与 /login 同为顶级路由）。守卫只校验
-  // 登录态；会话过期时 logOut 带 redirect 回到这里，重新登录后自动回到大屏。
-  {
-    path: "/screen",
-    name: "Screen",
-    component: () => import("@/views/screen/index.vue"),
-    meta: {
-      title: "数据大屏",
-      showLink: false
-    }
-  },
+  // 数据大屏不在静态路由里：它是数据库下发的内置菜单 Screen（见
+  // models/_store_rbac.py），由 router/utils.ts 的 handleAsyncRoutes 按
+  // TOP_LEVEL_DYNAMIC_ROUTE_NAMES 以顶级全屏路由（不套 Layout）注册。
+  // 这样未授权角色不会注册 /screen，导航栏快捷入口也跟随菜单授权收起。
   {
     path: "/redirect",
     component: Layout,

@@ -9,6 +9,7 @@ import EpOperation from "~icons/ep/operation?raw";
 import EpDocument from "~icons/ep/document?raw";
 import EpOdometer from "~icons/ep/odometer?raw";
 import EpSetting from "~icons/ep/setting?raw";
+import EpDataBoard from "~icons/ep/data-board?raw";
 
 // https://icon-sets.iconify.design/ri/?keyword=ri
 import RiSearchLine from "~icons/ri/search-line?raw";
@@ -25,6 +26,9 @@ const icons = [
   ["ep/document", EpDocument],
   ["ep/odometer", EpOdometer],
   ["ep/setting", EpSetting],
+  // 数据大屏菜单（模型 _store_rbac.py 的 Screen 种子）：此前大屏只在静态路由里，
+  // 侧边栏看不到；纳入 RBAC 菜单后图标同样必须离线注册。
+  ["ep/data-board", EpDataBoard],
   // Remix Icon: https://github.com/Remix-Design/RemixIcon
   ["ri/search-line", RiSearchLine],
   ["ri/information-line", RiInformationLine]
