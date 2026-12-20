@@ -10,8 +10,29 @@
  * 一概不用。
  *
  * 尺寸一律是设计稿像素（1920×1080），舞台整体 transform 缩放（utils/scale.ts）。
- * 间距沿用全站四档刻度（4 / 8 / 12 / 16），面板之间 12。
+ * 字号取全站五档（12/14/16/18/24）+ 大屏主角两档（32/40），间距取全站四档
+ * （4 / 8 / 12 / 16），都以 --sc-fs-* / --sc-sp-* 令牌承接；2px 只用于密集
+ * 行内的 hairline。面板之间 12。
  */
+
+/* 离线 / 磁盘告警 / 无数据三种格子形态：热力墙格子与图例小方块共用同一份画法 */
+@mixin wall-off {
+  background: rgb(139 155 180 / 14%);
+  border: 1px dashed rgb(139 155 180 / 45%);
+}
+
+@mixin wall-alert {
+  background: var(--sc-alert);
+  box-shadow: 0 0 6px rgb(255 90 90 / 60%);
+}
+
+@mixin wall-na {
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(139 155 180 / 28%) 0 2px,
+    transparent 2px 6px
+  );
+}
 
 .kk-screen {
   /* ---- 设计令牌（深空指挥中心），字面量与 utils/theme.ts 同值 ---- */
@@ -24,6 +45,23 @@
   --sc-warn: #ffb224;
   --sc-text: #d8e3f4;
   --sc-dim: #8b9bb4;
+
+  /* 字号刻度：全站五档（12/14/16/18/24）+ 大屏主角读数两档（32/40）。
+     13px 在全站排版收口里已清零，大屏也不许出现离档值 */
+  --sc-fs-12: 12px;
+  --sc-fs-14: 14px;
+  --sc-fs-16: 16px;
+  --sc-fs-18: 18px;
+  --sc-fs-24: 24px;
+  --sc-fs-32: 32px;
+  --sc-fs-40: 40px;
+
+  /* 间距四档（与全站 --kk-space-* 同值）：布局级间距只取这四个；
+     2px 只用于密集行内的 hairline */
+  --sc-sp-4: 4px;
+  --sc-sp-8: 8px;
+  --sc-sp-12: 12px;
+  --sc-sp-16: 16px;
   --sc-num:
     ui-monospace, sfmono-regular, menlo, consolas, "liberation mono", monospace;
 
@@ -31,7 +69,7 @@
   inset: 0;
   z-index: 1;
   overflow: hidden;
-  font-size: 14px;
+  font-size: var(--sc-fs-14);
   line-height: 1.5;
   color: var(--sc-text);
   background:
@@ -53,7 +91,7 @@
   position: absolute;
   box-sizing: border-box;
   display: grid;
-  grid-template-rows: 68px 104px 580px 268px;
+  grid-template-rows: 64px 104px 584px 268px;
   row-gap: 12px;
   padding: 12px;
   transform-origin: 0 0;
@@ -78,7 +116,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: 0 var(--sc-sp-16);
   border-bottom: 1px solid var(--sc-line-dim);
 
   /* 标题下沿的流光线：全屏唯一的纯装饰动效 */
@@ -101,10 +139,10 @@
 
 .kk-screen .kk-hd__title {
   display: flex;
-  gap: 12px;
+  gap: var(--sc-sp-12);
   align-items: center;
   margin: 0;
-  font-size: 26px;
+  font-size: var(--sc-fs-24);
   font-weight: 600;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -124,20 +162,20 @@
   position: absolute;
   left: 50%;
   display: flex;
-  gap: 12px;
+  gap: var(--sc-sp-12);
   align-items: baseline;
   white-space: nowrap;
   transform: translateX(-50%);
 }
 
 .kk-screen .kk-hd__date {
-  font-size: 14px;
+  font-size: var(--sc-fs-14);
   color: var(--sc-dim);
 }
 
 .kk-screen .kk-hd__time {
   font-family: var(--sc-num);
-  font-size: 24px;
+  font-size: var(--sc-fs-24);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -145,14 +183,14 @@
 
 .kk-screen .kk-hd__meta {
   display: flex;
-  gap: 16px;
+  gap: var(--sc-sp-16);
   align-items: center;
-  font-size: 13px;
+  font-size: var(--sc-fs-14);
 }
 
 .kk-screen .kk-hd__item {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--sc-sp-4);
   align-items: center;
   color: var(--sc-dim);
   white-space: nowrap;
@@ -160,7 +198,7 @@
 
 .kk-screen .kk-hd__rotate {
   display: inline-flex;
-  gap: 4px;
+  gap: var(--sc-sp-4);
   align-items: center;
   color: var(--sc-dim);
   cursor: pointer;
@@ -175,26 +213,26 @@
 .kk-screen .kk-kpi {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 12px;
+  gap: var(--sc-sp-12);
 }
 
 .kk-screen .kk-kpi .kk-kpi__item {
   justify-content: center;
   min-width: 0;
-  padding: 8px 16px 12px;
+  padding: var(--sc-sp-8) var(--sc-sp-16) var(--sc-sp-12);
 }
 
 .kk-screen .kk-kpi__label {
-  font-size: 13px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
 }
 
 .kk-screen .kk-kpi__value {
   font-family: var(--sc-num);
-  font-size: 36px;
+  font-size: var(--sc-fs-40);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  line-height: 1.1;
   color: var(--sc-text);
   white-space: nowrap;
 
@@ -209,7 +247,7 @@
 
 .kk-screen .kk-kpi__unit {
   margin-left: 4px;
-  font-size: 14px;
+  font-size: var(--sc-fs-14);
   font-weight: 400;
   color: var(--sc-dim);
 }
@@ -217,7 +255,7 @@
 .kk-screen .kk-kpi__sub {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
   white-space: nowrap;
 }
@@ -229,7 +267,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 0 14px 12px;
+  padding: 0 var(--sc-sp-16) var(--sc-sp-12);
   background:
     linear-gradient(180deg, rgb(34 211 238 / 6%), rgb(34 211 238 / 0%) 60px),
     var(--sc-panel);
@@ -251,10 +289,10 @@
 .kk-screen .kk-sp__hd {
   display: flex;
   flex-shrink: 0;
-  gap: 12px;
+  gap: var(--sc-sp-12);
   align-items: center;
   justify-content: space-between;
-  height: 38px;
+  height: 40px;
   border-bottom: 1px solid var(--sc-line-faint);
 }
 
@@ -267,7 +305,7 @@
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 15px;
+  font-size: var(--sc-fs-16);
   font-weight: 600;
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -284,7 +322,7 @@
 
 .kk-screen .kk-sp__extra {
   display: flex;
-  gap: 8px;
+  gap: var(--sc-sp-8);
   align-items: center;
   min-width: 0;
 }
@@ -339,12 +377,15 @@
 
 .kk-screen .kk-chip {
   height: 24px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--sc-sp-12);
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
   cursor: pointer;
   background: transparent;
   border: 0;
+  transition:
+    color 0.15s ease-out,
+    background-color 0.15s ease-out;
 
   & + & {
     border-left: 1px solid var(--sc-line-dim);
@@ -372,20 +413,23 @@
 
 .kk-screen .kk-tag {
   height: 24px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 var(--sc-sp-12);
+  font-size: var(--sc-fs-12);
   color: var(--sc-warn);
   white-space: nowrap;
   cursor: pointer;
   background: rgb(255 178 36 / 8%);
   border: 1px solid var(--sc-warn);
+  transition:
+    color 0.15s ease-out,
+    border-color 0.15s ease-out;
 }
 
 /* ---- 主体三栏与底部带 ---- */
 .kk-screen .kk-cols {
   display: grid;
   grid-template-columns: 456px 960px 456px;
-  column-gap: 12px;
+  column-gap: var(--sc-sp-12);
   min-height: 0;
 
   /* 放大态：大图接管整个中段，左右两栏不渲染 */
@@ -396,13 +440,13 @@
 
 .kk-screen .kk-rail {
   display: grid;
-  grid-template-rows: 284px 284px;
-  row-gap: 12px;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  row-gap: var(--sc-sp-12);
   min-height: 0;
 }
 
 .kk-screen .kk-foot {
-  padding: 12px 14px;
+  padding: var(--sc-sp-12) var(--sc-sp-16);
 }
 
 /* ---- 机队资源水位 ---- */
@@ -410,9 +454,9 @@
   display: grid;
   flex: 1;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: var(--sc-sp-12);
   min-height: 0;
-  padding-top: 8px;
+  padding-top: var(--sc-sp-8);
 }
 
 .kk-screen .kk-lv__item {
@@ -426,17 +470,17 @@
 .kk-screen .kk-lv__spark {
   flex: 1;
   min-height: 28px;
-  margin-top: 6px;
+  margin-top: var(--sc-sp-8);
 }
 
 .kk-screen .kk-lv__label {
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
 }
 
 .kk-screen .kk-lv__value {
   font-family: var(--sc-num);
-  font-size: 30px;
+  font-size: var(--sc-fs-32);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -445,7 +489,7 @@
 
 .kk-screen .kk-lv__unit {
   margin-left: 4px;
-  font-size: 13px;
+  font-size: var(--sc-fs-14);
   font-weight: 400;
   color: var(--sc-dim);
 }
@@ -459,9 +503,9 @@
 .kk-screen .kk-lv__top {
   display: flex;
   flex-direction: column;
-  gap: 1px 4px;
+  gap: 2px var(--sc-sp-4);
   min-height: 34px;
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   line-height: 16px;
   color: var(--sc-dim);
 }
@@ -484,10 +528,10 @@
      三行），右列右对齐让数字贴着面板边 */
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 2px 16px;
-  padding-top: 8px;
+  gap: 2px var(--sc-sp-16);
+  padding-top: var(--sc-sp-8);
   margin-top: auto;
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
   border-top: 1px dashed var(--sc-line-dim);
 
@@ -508,7 +552,8 @@
 
 .kk-screen .kk-wall__grid {
   display: grid;
-  gap: 4px;
+  gap: var(--sc-sp-4);
+  animation: kk-screen-in 0.16s ease-out;
 }
 
 .kk-screen .kk-wall__cell {
@@ -528,15 +573,15 @@
   }
 
   &--off {
+    @include wall-off;
+
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgb(139 155 180 / 14%);
-    border: 1px dashed rgb(139 155 180 / 45%);
 
     /* 格心一个叉：纯空心格远看和最低档的深色格分不出哪些主机离线 */
     &::before {
-      font-size: 14px;
+      font-size: var(--sc-fs-14);
       line-height: 1;
       color: rgb(139 155 180 / 80%);
       content: "×";
@@ -544,17 +589,13 @@
   }
 
   &--alert {
-    background: var(--sc-alert);
-    box-shadow: 0 0 6px rgb(255 90 90 / 60%);
+    @include wall-alert;
+
     animation: kk-screen-pulse 2s ease-in-out infinite;
   }
 
   &--na {
-    background: repeating-linear-gradient(
-      135deg,
-      rgb(139 155 180 / 28%) 0 2px,
-      transparent 2px 6px
-    );
+    @include wall-na;
   }
 
   &--sel {
@@ -581,11 +622,11 @@
 .kk-screen .kk-wall__legend {
   display: flex;
   flex-shrink: 0;
-  gap: 16px;
+  gap: var(--sc-sp-16);
   align-items: center;
-  height: 30px;
-  margin-top: 8px;
-  font-size: 12px;
+  height: 32px;
+  margin-top: var(--sc-sp-8);
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
 }
 
@@ -606,7 +647,7 @@
 
 .kk-screen .kk-lg {
   display: inline-flex;
-  gap: 6px;
+  gap: var(--sc-sp-4);
   align-items: center;
 }
 
@@ -616,21 +657,15 @@
   border-radius: 2px;
 
   &--off {
-    background: rgb(139 155 180 / 14%);
-    border: 1px dashed rgb(139 155 180 / 45%);
+    @include wall-off;
   }
 
   &--alert {
-    background: var(--sc-alert);
-    box-shadow: 0 0 6px rgb(255 90 90 / 60%);
+    @include wall-alert;
   }
 
   &--na {
-    background: repeating-linear-gradient(
-      135deg,
-      rgb(139 155 180 / 28%) 0 2px,
-      transparent 2px 6px
-    );
+    @include wall-na;
   }
 }
 
@@ -640,7 +675,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding-top: 6px;
+  padding-top: var(--sc-sp-8);
 
   & + & {
     border-top: 1px dashed var(--sc-line-faint);
@@ -650,7 +685,7 @@
 .kk-screen .kk-hist__hd {
   display: flex;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--sc-fs-14);
   line-height: 18px;
 }
 
@@ -667,22 +702,24 @@
 .kk-screen .kk-rank {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+  padding-top: var(--sc-sp-8);
 }
 
 .kk-screen .kk-rank__row {
   display: grid;
   grid-template-columns: 18px 132px 1fr 68px;
-  gap: 8px;
+  gap: var(--sc-sp-8);
   align-items: center;
   height: 20px;
-  padding: 0 4px;
-  font-size: 13px;
+  padding: 0 var(--sc-sp-4);
+  font-size: var(--sc-fs-14);
   text-align: left;
   cursor: pointer;
   background: transparent;
   border: 0;
   border-radius: 2px;
+  transition: background-color 0.15s ease-out;
 
   &:hover,
   &--sel {
@@ -701,7 +738,7 @@
 
 .kk-screen .kk-rank__no {
   font-family: var(--sc-num);
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-dim);
   text-align: right;
 }
@@ -722,22 +759,26 @@
 .kk-screen .kk-grp {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sc-sp-4);
+  padding-top: var(--sc-sp-8);
 }
 
 .kk-screen .kk-grp__row {
   display: grid;
-  grid-template-columns: 84px 44px 1fr 52px 68px;
-  gap: 8px;
+  grid-template-columns: 84px 56px minmax(0, 1fr) 52px 68px;
+  gap: var(--sc-sp-8);
   align-items: center;
   height: 24px;
-  padding: 0 6px;
-  font-size: 13px;
+  padding: 0 var(--sc-sp-4);
+  font-size: var(--sc-fs-14);
   text-align: left;
   cursor: pointer;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 2px;
+  transition:
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out;
 
   &:hover:not(:disabled) {
     background: var(--sc-line-faint);
@@ -770,7 +811,7 @@
 .kk-screen .kk-grp__cpu,
 .kk-screen .kk-grp__mem {
   font-family: var(--sc-num);
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -788,8 +829,9 @@
   display: grid;
   flex: 1;
   grid-template-columns: 1fr 420px;
-  column-gap: 16px;
+  column-gap: var(--sc-sp-16);
   min-height: 0;
+  animation: kk-screen-in 0.18s ease-out;
 
   &__main {
     display: flex;
@@ -806,18 +848,18 @@
   &__tip {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--sc-sp-8);
     justify-content: center;
-    padding: 16px;
+    padding: var(--sc-sp-16);
     border: 1px dashed var(--sc-line-dim);
 
     b {
-      font-size: 16px;
+      font-size: var(--sc-fs-16);
       font-weight: 600;
     }
 
     span {
-      font-size: 13px;
+      font-size: var(--sc-fs-14);
       color: var(--sc-dim);
     }
   }
@@ -827,9 +869,10 @@
 .kk-screen .kk-hband {
   display: grid;
   flex: 1;
-  grid-template-columns: 268px 276px 316px 556px 196px 184px;
-  column-gap: 12px;
+  grid-template-columns: 268px 276px 316px minmax(0, 1fr) 196px 184px;
+  column-gap: var(--sc-sp-12);
   min-height: 0;
+  animation: kk-screen-in 0.18s ease-out;
 
   > * {
     min-width: 0;
@@ -840,7 +883,7 @@
 .kk-screen .kk-id {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sc-sp-4);
   min-width: 0;
 }
 
@@ -848,7 +891,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-family: var(--sc-num);
-  font-size: 20px;
+  font-size: var(--sc-fs-24);
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
@@ -856,33 +899,38 @@
 
 .kk-screen .kk-id__state {
   display: flex;
-  gap: 6px;
+  gap: var(--sc-sp-4);
   align-items: center;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--sc-fs-14);
 }
 
 .kk-screen .kk-id__note {
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-warn);
+
+  /* 加载中 / 明确不存在：不是数据可信度警示，用次要色 */
+  &--dim {
+    color: var(--sc-dim);
+  }
 }
 
 .kk-screen .kk-id__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--sc-sp-4);
   margin-top: auto;
 }
 
 .kk-screen .kk-facts {
   display: grid;
-  gap: 0 12px;
+  gap: 0 var(--sc-sp-12);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
 
   &__row {
     display: flex;
-    gap: 6px;
+    gap: var(--sc-sp-4);
     min-width: 0;
     line-height: 18px;
   }
@@ -904,7 +952,7 @@
   &--bar {
     display: flex;
     flex: 1;
-    gap: 0 20px;
+    gap: 0 var(--sc-sp-16);
     min-width: 0;
     overflow: hidden;
 
@@ -918,22 +966,22 @@
 .kk-screen .kk-blk__t {
   display: flex;
   flex-shrink: 0;
-  gap: 8px;
+  gap: var(--sc-sp-8);
   align-items: baseline;
-  margin-bottom: 6px;
-  font-size: 13px;
+  margin-bottom: var(--sc-sp-8);
+  font-size: var(--sc-fs-14);
   font-weight: 600;
 }
 
 .kk-screen .kk-blk__hint {
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   font-weight: 400;
   color: var(--sc-dim);
 }
 
 .kk-screen .kk-flag {
-  padding: 0 6px;
-  font-size: 12px;
+  padding: 0 var(--sc-sp-4);
+  font-size: var(--sc-fs-12);
   font-weight: 500;
   line-height: 18px;
   color: var(--sc-dim);
@@ -991,7 +1039,7 @@
   &__body {
     display: flex;
     flex: 1;
-    gap: 8px;
+    gap: var(--sc-sp-8);
     align-items: center;
     min-height: 0;
   }
@@ -1008,12 +1056,12 @@
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-    font-size: 12px;
+    font-size: var(--sc-fs-12);
   }
 
   &__row {
     display: flex;
-    gap: 8px;
+    gap: var(--sc-sp-8);
     justify-content: space-between;
 
     span {
@@ -1043,8 +1091,8 @@
     }
 
     .kk-mem__list {
-      gap: 6px;
-      font-size: 14px;
+      gap: var(--sc-sp-8);
+      font-size: var(--sc-fs-14);
     }
   }
 }
@@ -1053,12 +1101,12 @@
 .kk-screen .kk-load {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sc-sp-8);
   min-height: 0;
 
   &__vals {
     display: flex;
-    gap: 16px;
+    gap: var(--sc-sp-16);
   }
 
   &__v {
@@ -1067,14 +1115,14 @@
 
     b {
       font-family: var(--sc-num);
-      font-size: 24px;
+      font-size: var(--sc-fs-24);
       font-weight: 600;
       font-variant-numeric: tabular-nums;
       line-height: 1.15;
     }
 
     i {
-      font-size: 11px;
+      font-size: var(--sc-fs-12);
       font-style: normal;
       color: var(--sc-dim);
     }
@@ -1087,26 +1135,30 @@
   &__ratio {
     display: grid;
     grid-template-columns: auto 1fr 44px;
-    gap: 8px;
+    gap: var(--sc-sp-8);
     align-items: center;
   }
 
   &__r {
     font-family: var(--sc-num);
-    font-size: 12px;
+    font-size: var(--sc-fs-12);
     font-weight: 500;
     text-align: right;
   }
 
   &--big {
-    gap: 10px;
+    gap: var(--sc-sp-8);
 
     .kk-load__v b {
-      font-size: 40px;
+      font-size: var(--sc-fs-40);
     }
 
     .kk-cores {
       height: 44px;
+
+      i {
+        max-width: 24px;
+      }
     }
   }
 }
@@ -1121,6 +1173,7 @@
   i {
     flex: 1;
     min-width: 2px;
+    max-width: 16px;
     border-radius: 1px;
   }
 }
@@ -1135,9 +1188,9 @@
   &__row {
     display: grid;
     grid-template-columns: 64px 1fr 48px;
-    gap: 6px;
+    gap: var(--sc-sp-8);
     align-items: center;
-    font-size: 12px;
+    font-size: var(--sc-fs-12);
     line-height: 18px;
   }
 
@@ -1158,7 +1211,7 @@
   }
 
   &--big &__row {
-    font-size: 13px;
+    font-size: var(--sc-fs-14);
     line-height: 22px;
   }
 }
@@ -1173,8 +1226,8 @@
   &__row {
     display: grid;
     grid-template-columns: 1fr 44px 56px;
-    gap: 6px;
-    font-size: 12px;
+    gap: var(--sc-sp-8);
+    font-size: var(--sc-fs-12);
     line-height: 18px;
   }
 
@@ -1192,7 +1245,7 @@
   }
 
   &--big &__row {
-    font-size: 13px;
+    font-size: var(--sc-fs-14);
     line-height: 21px;
   }
 }
@@ -1211,6 +1264,10 @@
 }
 
 /* ---- 中央大图 ---- */
+.kk-screen .kk-stage {
+  animation: kk-screen-in 0.18s ease-out;
+}
+
 .kk-screen .kk-stage .kk-sp__extra {
   /* 标题行：标题 | 身份信息（撑满剩余宽）| 状态 | 返回按钮 */
   flex: 1;
@@ -1226,7 +1283,7 @@
 
   /* 内存列要放下「已用 / 总量 123.4 GB / 512.0 GB」（约 240）+ 150 的仪表环 */
   grid-template-columns: 440px minmax(0, 1fr) 360px 420px;
-  gap: 12px;
+  gap: var(--sc-sp-12);
   min-height: 0;
 }
 
@@ -1235,7 +1292,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  padding: 8px 12px;
+  padding: var(--sc-sp-8) var(--sc-sp-12);
   border: 1px solid var(--sc-line-faint);
 
   > * {
@@ -1255,13 +1312,13 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
-  font-size: 13px;
+  font-size: var(--sc-fs-14);
   color: var(--sc-dim);
   text-align: center;
 }
 
 .kk-screen .kk-stale {
-  color: var(--sc-warn) !important;
+  color: var(--sc-warn);
 }
 
 .kk-screen .kk-dot {
@@ -1296,13 +1353,17 @@
 .kk-screen .kk-btn {
   height: 24px;
   padding: 0 12px;
-  font-size: 12px;
+  font-size: var(--sc-fs-12);
   color: var(--sc-line);
   white-space: nowrap;
   cursor: pointer;
   background: transparent;
   border: 1px solid var(--sc-line-dim);
   border-radius: 2px;
+  transition:
+    color 0.15s ease-out,
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out;
 
   &:hover {
     background: var(--sc-line-faint);
@@ -1328,6 +1389,18 @@
 }
 
 /* ---- 动效：除标题流光线外全部由数据触发 ---- */
+@keyframes kk-screen-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes kk-screen-sweep {
   from {
     transform: translateX(-260px);

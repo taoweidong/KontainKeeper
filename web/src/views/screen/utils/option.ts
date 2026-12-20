@@ -13,27 +13,28 @@ const NUM_FONT =
 
 const GB = 1024;
 
-const axisLabel = { color: SCREEN_CHART_COLORS.text, fontSize: 11 };
+/** 图表刻度字号取全站五档里的 12（大屏样式同一套刻度；见 screen.scss 的 --sc-fs-*） */
+const axisLabel = { color: SCREEN_CHART_COLORS.text, fontSize: 12 };
 const axisLine = { lineStyle: { color: SCREEN_CHART_COLORS.axisLine } };
 const splitLine = { lineStyle: { color: SCREEN_CHART_COLORS.splitLine } };
 
 /** 「资源分布」小直方图：纵向柱状，第一档在最左，柱色取该档的色阶。
  *  容器只有 50 来像素高，六个档位标签只能沿 x 轴排开——横条形态下每行不到
- *  9px，11px 的标签比行还高，会与条错位（1920 实测）。 */
+ *  9px，11px 的标签比行还高，会与条错位（1920 实测）。
+ *  刻度 12px：底边留 20（12 字高 + 4 margin + 4 余量），顶边 14 给台数标签。 */
 export function buildHistOption(
   counts: number[],
   labels: string[]
 ): EChartsCoreOption {
   return {
-    grid: { left: 2, right: 2, top: 13, bottom: 17 },
+    grid: { left: 2, right: 2, top: 14, bottom: 20 },
     xAxis: {
       type: "category",
       data: labels,
       axisLabel: {
         ...axisLabel,
-        fontSize: 10,
         interval: 0,
-        margin: 5,
+        margin: 4,
         fontFamily: NUM_FONT
       },
       axisLine: { show: false },
@@ -52,7 +53,7 @@ export function buildHistOption(
           show: true,
           position: "top",
           color: SCREEN_CHART_COLORS.text,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: NUM_FONT
         }
       }
@@ -72,7 +73,7 @@ export function buildFleetTrendOption(
       borderColor: SCREEN_CHART_COLORS.tooltipBorder,
       textStyle: { color: SCREEN_CHART_COLORS.text },
       valueFormatter: (v: number | null) =>
-        v === null || v === undefined ? "-" : v.toFixed(1)
+        v === null || v === undefined ? "—" : v.toFixed(1)
     },
     legend: {
       data: ["CPU 均值 %", "内存已用 GB"],
@@ -233,7 +234,9 @@ export function buildMemGaugeOption(
         detail: {
           valueAnimation: true,
           offsetCenter: ["0", "0"],
-          fontSize: opts.big ? 34 : 22,
+          // 大图环径 150 用 32（大屏刻度）；横带环径 88 的内径只放得下 22px 的
+          // 「45.2%」（72px 的字超出 68px 的内圈），这是环径约束不是离档字号
+          fontSize: opts.big ? 32 : 22,
           fontWeight: 600,
           fontFamily: NUM_FONT,
           color: over ? SCREEN_CHART_COLORS.alert : SCREEN_CHART_COLORS.text,
