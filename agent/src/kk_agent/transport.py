@@ -151,11 +151,12 @@ class Transport:
         self.env = hostinfo.host_env()
         self.group = str(cfg.get("group") or "")
         self.labels = dict(cfg.get("labels") or {})
-        # 默认上报的身份字段（与 agent_ver 同级）：只在启动时解析并缓存一次。
+        # 默认上报的身份字段（与 agent_ver 同级）：解析器只在启动时构造一次并缓存结果。
         # hostname 取真实系统主机名（与 env.hostname 同源），工号走 provider 链，
         # 配置缺失/读取失败时回退 8 位数字模拟值。逐心跳重算会让前端看到的身份漂移。
-        self.hostname = identity.resolve_hostname(cfg, self.env)
-        self.employee_id = identity.resolve_employee_id(cfg)
+        resolver = identity.EmployeeIdResolver(cfg)
+        self.hostname = resolver.resolve_hostname(self.env)
+        self.employee_id = resolver.resolve_employee_id()
         # 能力声明：v4 先只**上报**，服务端那侧的「这台机器干不了就别发」门禁尚未接入
         # （眼下 shell 由 Agent 侧 allow_shell 自己拦）。目前只声明 shell；docker
         # 能力随 v4 之后的容器阶段接入。
