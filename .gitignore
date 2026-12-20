@@ -31,6 +31,8 @@ docker/mosquitto/passwordfile
 # 编码工具自己的规划/会话目录与技能锁文件（QR-P6 仓库卫生：工具态不进产品仓库）
 .stepcode/
 .codeartsdoer/
+# slidep（PPT 编辑工具）的会话日志目录，本地工具态不入库
+.slidep/
 skills-lock.json
 # pnpm 本地 store 实验遗留（web/.npmrc 已不含 store-dir，根目录不该出现缓存壳）
 .pnpm-store/
