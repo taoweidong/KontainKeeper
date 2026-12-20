@@ -22,24 +22,28 @@ class FrameError(Exception):
         super().__init__(detail)
 
 
-def decode_frame(raw):
-    """尺寸预检 + JSON 解析（json.loads 前预检，与 QR1120-S2 同口径）。"""
-    if len(raw) > MAX_FRAME_BYTES:
-        raise FrameError(413, "frame too large")
-    try:
-        body = json.loads(raw)
-    except (ValueError, UnicodeDecodeError):
-        raise FrameError(422, "invalid JSON frame")
-    if not isinstance(body, dict):
-        raise FrameError(422, "frame must be a JSON object")
-    return body
+class FrameGate:
+    """上行帧校验：尺寸预检 + JSON 解析 + 主机名校验。"""
 
+    @staticmethod
+    def decode_frame(raw):
+        """尺寸预检 + JSON 解析（json.loads 前预检，与 QR1120-S2 同口径）。"""
+        if len(raw) > MAX_FRAME_BYTES:
+            raise FrameError(413, "frame too large")
+        try:
+            body = json.loads(raw)
+        except (ValueError, UnicodeDecodeError):
+            raise FrameError(422, "invalid JSON frame")
+        if not isinstance(body, dict):
+            raise FrameError(422, "frame must be a JSON object")
+        return body
 
-def frame_host(body):
-    """提取并校验主机名（与 tables.pod String(120) 同口径，超长入口拒收）。"""
-    host = body.get("host")
-    if not isinstance(host, str) or not host:
-        raise FrameError(422, "missing host")
-    if len(host) > MAX_HOST_LEN:
-        raise FrameError(422, "host too long")
-    return host
+    @staticmethod
+    def frame_host(body):
+        """提取并校验主机名（与 tables.pod String(120) 同口径，超长入口拒收）。"""
+        host = body.get("host")
+        if not isinstance(host, str) or not host:
+            raise FrameError(422, "missing host")
+        if len(host) > MAX_HOST_LEN:
+            raise FrameError(422, "host too long")
+        return host

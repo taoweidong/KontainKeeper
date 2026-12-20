@@ -34,8 +34,8 @@ from ..config import ip_in_whitelist, normalize_update_mode
 from ..logsetup import get_logger
 from ..models.helpers import agent_download_url
 from ..models.tables import ONLINE_GRACE
-from ..models.version import version_lt
-from .downlink import cmd_payload, flush_queued
+from ..models.version import VersionUtil
+from .downlink import RoutingDownlink
 
 def _b64_text(raw):
     """结果帧里的输出是 base64：更新失败原因要走它回传。"""
@@ -554,7 +554,7 @@ class MqttBridge:
         帧还原收口在 downlink.cmd_payload（QR1128-S3）：SSE 直推与 MQTT 兜底
         共用同一份 payload 构造，不再各持一份「改一处须同步」的镜像实现。
         """
-        payload = cmd_payload(row)
+        payload = RoutingDownlink.cmd_payload(row)
         try:
             info = self.cli.publish(self._cmd_topic(row["pod"]),
                                     json.dumps(payload, ensure_ascii=False), qos=QOS_CMD)
@@ -578,7 +578,7 @@ class MqttBridge:
         if self._update_mode() != "auto":
             return
         latest = await self.store.get_agent_latest()
-        if not latest or not version_lt(agent_ver or "", latest.get("version", "")):
+        if not latest or not VersionUtil.version_lt(agent_ver or "", latest.get("version", "")):
             return
         # in_flight 去重（评审 P1）：retained status 在服务端每次重连都会重放，
         # 不查在途台账的话，每次重连都会对过时主机重复建台账、重复推二进制
@@ -660,7 +660,7 @@ class MqttBridge:
         for row in rows:
             if row["to_version"] != latest_ver:
                 continue
-            if agent_ver and not version_lt(agent_ver, row["to_version"]):
+            if agent_ver and not VersionUtil.version_lt(agent_ver, row["to_version"]):
                 continue   # 状态帧已佐证主机达标，不必再投
             # 先转 pending（刷新计时窗口）再发帧：反过来会出现「帧已出去、台账仍是
             # queued」的窗口，此时若进程重启，这条会被当成「还没投」再投一次。
@@ -684,13 +684,13 @@ class MqttBridge:
 
         def dispatch(r):
             if hub is not None and hub.is_connected(host):
-                ok = hub.push_command(host, cmd_payload(r))
+                ok = hub.push_command(host, RoutingDownlink.cmd_payload(r))
                 if ok:
                     self._bump("cmd_published")
                 return ok
             return self.dispatch_command(r)
 
-        n = await flush_queued(host, self.store, dispatch)
+        n = await RoutingDownlink.flush_queued(host, self.store, dispatch)
         if n:
             log.bind(host=host).info("补投 %d 条排队命令（status online）", n)
         return n

@@ -30,11 +30,11 @@ from pydantic import BaseModel
 
 from .deps import AgentIp, AdminUser, agent_ip_auth, current_user
 from ..config import normalize_update_mode
-from ..services.downlink import get_downlink
+from ..services.downlink import RoutingDownlink
 from ..logsetup import get_logger
 from ..models.helpers import agent_download_url, clamp
 from ..models.tables import ONLINE_GRACE
-from ..models.version import count_outdated, version_lt
+from ..models.version import VersionUtil
 
 log = get_logger("kk.update")
 
@@ -293,7 +293,7 @@ async def agent_current(request: Request):
         "size": latest.get("size", 0),
         "uploaded_at": uploaded_at,
         "hosts_total": hosts_total,
-        "hosts_outdated": count_outdated(versions, ver),
+        "hosts_outdated": VersionUtil.count_outdated(versions, ver),
     }
 
 
@@ -316,7 +316,7 @@ async def agent_latest(request: Request, ver: str = ""):
     latest = await store.get_agent_latest()
     if not latest:
         return JSONResponse({"available": False, "policy": policy})
-    if not version_lt(ver or "", latest.get("version", "")):
+    if not VersionUtil.version_lt(ver or "", latest.get("version", "")):
         return JSONResponse({"available": False, "policy": policy})
     return {
         "available": True,
@@ -382,7 +382,7 @@ async def upgrade_hosts(body: UpgradeBody, request: Request, user: AdminUser):
             skipped.append({"host": host, "reason": "not_found"})
             continue
         from_ver = versions[host]
-        if not version_lt(from_ver, target):
+        if not VersionUtil.version_lt(from_ver, target):
             skipped.append({"host": host, "reason": "already_latest"})
             continue
         if host in in_flight:
@@ -412,7 +412,7 @@ async def upgrade_hosts(body: UpgradeBody, request: Request, user: AdminUser):
             uid_by_host.update(zip(group, ids))
         # 下行通道一次请求内取一次即可（QR1128-S5）：逐台 new RoutingDownlink
         # 是纯浪费；get_downlink 的「不缓存」纪律针对的是跨请求/夹具换 bridge。
-        downlink = get_downlink(request)
+        downlink = RoutingDownlink.get_downlink(request)
         for host, from_ver, is_online in chosen:
             uid = uid_by_host[host]
             if is_online:

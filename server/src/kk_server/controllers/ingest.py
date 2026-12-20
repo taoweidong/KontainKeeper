@@ -13,7 +13,7 @@ FrameProcessor 抽取阶段（连同 getsource 扫描锁裁决）。新计数器
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from .deps import agent_ip_auth
-from ..services.frame_gate import FrameError, decode_frame, frame_host
+from ..services.frame_gate import FrameError, FrameGate
 from ..services.mqtt_bridge import MAX_FRAME_BYTES
 
 # Agent 侧通道：真实源 IP 白名单（仿 agent_update.agent_router 的双 router 模式）
@@ -49,8 +49,8 @@ async def _read_frame(request):
             raise HTTPException(status_code=413, detail="frame too large")
         chunks.append(chunk)
     try:
-        body = decode_frame(b"".join(chunks))
-        host = frame_host(body)
+        body = FrameGate.decode_frame(b"".join(chunks))
+        host = FrameGate.frame_host(body)
     except FrameError as exc:
         raise HTTPException(status_code=exc.code, detail=exc.detail)
     return host, body

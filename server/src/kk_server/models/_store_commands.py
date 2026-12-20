@@ -14,7 +14,7 @@ import time
 from sqlalchemy import case, func, insert, or_, select, update
 
 from .helpers import TAIL_B64_CHARS, _b64_tail, shards
-from .version import version_lt as _version_lt
+from .version import VersionUtil
 from .tables import _CMD_COLS, commands, updates
 
 
@@ -356,7 +356,7 @@ class _StoreCommandsMixin:
             .where(updates.c.status.in_(("pending", "queued"))))
         done = []
         for r in rows:
-            if not r["to_version"] or not _version_lt(agent_ver or "", r["to_version"]):
+            if not r["to_version"] or not VersionUtil.version_lt(agent_ver or "", r["to_version"]):
                 done.append(r["id"])
         if not done:
             return 0

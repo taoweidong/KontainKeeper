@@ -21,7 +21,7 @@ from kk_server import PROTO_VER
 from _kk_db import kk_db_env, pg_reset
 
 from kk_server.main import create_app
-from kk_server.models.version import count_outdated, version_lt
+from kk_server.models.version import VersionUtil
 
 ADMIN = "admin"
 PASS = "vg-pass"
@@ -58,9 +58,9 @@ async def _upload_latest(store, ver):
 def test_count_outdated_treats_unknown_version_as_outdated():
     """空版本（从未上报过）也算落后：它不可能是最新，且确实需要被推升级。"""
     counts = {"0.2.0": 3, "": 2, "0.3.0": 1}
-    assert count_outdated(counts, "0.3.0") == 5
-    assert count_outdated(counts, "1.10.0") == 6   # 多段比较：0.3.0 < 1.10.0
-    assert count_outdated(counts, "") == 0, "未上传任何版本时「落后」无从定义"
+    assert VersionUtil.count_outdated(counts, "0.3.0") == 5
+    assert VersionUtil.count_outdated(counts, "1.10.0") == 6   # 多段比较：0.3.0 < 1.10.0
+    assert VersionUtil.count_outdated(counts, "") == 0, "未上传任何版本时「落后」无从定义"
 
 
 # ---- D1.3：列表带落后标记 ----
@@ -157,7 +157,7 @@ def test_proto_doc_example_version_in_sync():
     m = re.search(r'"kind":"update","version":"([^"]+)"', doc)
     assert m, "协议文档里找不到 update 帧示例"
     example = m.group(1)
-    assert version_lt(AGENT_VER, example), (
+    assert VersionUtil.version_lt(AGENT_VER, example), (
         "proto/messages.md 的 update 示例版本 %r 不高于 AGENT_VER %r —— 文档已漂移"
         % (example, AGENT_VER))
 

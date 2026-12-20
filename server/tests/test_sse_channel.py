@@ -19,7 +19,7 @@ from _kk_db import kk_db_env, pg_reset
 from kk_server.config import parse_ip_whitelist
 from kk_server.controllers.commands_stream import command_stream
 from kk_server.main import create_app
-from kk_server.services.downlink import RoutingDownlink, cmd_payload, get_downlink
+from kk_server.services.downlink import RoutingDownlink
 from kk_server.services.sse_hub import SseHub
 
 ADMIN = "admin"
@@ -162,16 +162,16 @@ async def test_status_online_flush_prefers_sse(api, monkeypatch):
 # ---- cmd_payload 帧还原 ----
 
 def test_cmd_payload_variants():
-    shell = cmd_payload({"id": "c-1", "kind": "shell", "timeout": 30,
+    shell = RoutingDownlink.cmd_payload({"id": "c-1", "kind": "shell", "timeout": 30,
                          "argv": json.dumps(["echo", "hi"])})
     assert shell == {"id": "c-1", "kind": "shell", "timeout": 30, "argv": ["echo", "hi"]}
-    collect = cmd_payload({"id": "c-2", "kind": "collect", "timeout": 30,
+    collect = RoutingDownlink.cmd_payload({"id": "c-2", "kind": "collect", "timeout": 30,
                            "argv": json.dumps({"items": ["cpu", "mem"]})})
     assert collect["items"] == ["cpu", "mem"] and "argv" not in collect
-    use_shell = cmd_payload({"id": "c-3", "kind": "shell", "timeout": 30,
+    use_shell = RoutingDownlink.cmd_payload({"id": "c-3", "kind": "shell", "timeout": 30,
                              "argv": json.dumps({"argv": ["ls | wc"], "use_shell": True})})
     assert use_shell["use_shell"] is True and use_shell["argv"] == ["ls | wc"]
-    bad = cmd_payload({"id": "c-4", "kind": "shell", "timeout": 30, "argv": "not-json"})
+    bad = RoutingDownlink.cmd_payload({"id": "c-4", "kind": "shell", "timeout": 30, "argv": "not-json"})
     assert bad["argv"] == []
 
 
@@ -234,10 +234,10 @@ def test_get_downlink_fallback_duck_type():
     # 无 sse_hub → 直接 bridge（保 _FakeBridge 鸭子类型）
     req = types.SimpleNamespace(app=types.SimpleNamespace(
         state=types.SimpleNamespace(bridge=bridge, store=store)))
-    assert get_downlink(req) is bridge
+    assert RoutingDownlink.get_downlink(req) is bridge
     # 有 sse_hub → RoutingDownlink
     req.app.state.sse_hub = SseHub()
-    dl = get_downlink(req)
+    dl = RoutingDownlink.get_downlink(req)
     assert isinstance(dl, RoutingDownlink) and dl.bridge is bridge
 
 

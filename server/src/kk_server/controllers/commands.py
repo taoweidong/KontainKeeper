@@ -15,8 +15,8 @@ from pydantic import BaseModel
 
 from ..config import COLLECT_ITEMS, COMMAND_KINDS
 from ..models.helpers import _b64_tail, clamp, offset_or_none
-from ..services.security import is_blacklisted
-from ..services.downlink import get_downlink
+from ..services.security import CommandBlacklist
+from ..services.downlink import RoutingDownlink
 from .deps import CurrentUser, current_user
 
 # 会话鉴权在 router 级收口（QR-S2）：新增端点默认受保护，需要主体身份的
@@ -121,7 +121,7 @@ async def create_commands(body: CommandBody, request: Request, user: CurrentUser
     # use_shell 形态下 argv[0] 是整条命令串，必须按 shell 语义切分后再校验，
     # 否则 basename(argv[0]) 取不到程序名，结构校验整体失效（代码审查 P0-1）
     use_shell = isinstance(payload, dict) and bool(payload.get("use_shell"))
-    if body.kind == "shell" and is_blacklisted(argv_for_check,
+    if body.kind == "shell" and CommandBlacklist.is_blacklisted(argv_for_check,
                                                request.app.state.cmd_blacklist,
                                                use_shell=use_shell):
         await store.add_audit(user, "command_blocked", {"argv": argv_for_check, "pods": pods})
@@ -138,7 +138,7 @@ async def create_commands(body: CommandBody, request: Request, user: CurrentUser
     queued_ids = []
     # 下行通道一次请求内取一次即可（QR1128-S5）：500 台循环里逐次 new
     # RoutingDownlink 是纯浪费；「不缓存」纪律针对的是跨请求/夹具换 bridge。
-    downlink = get_downlink(request)
+    downlink = RoutingDownlink.get_downlink(request)
     for cid, pod in zip(ids, pods):
         # QR1125：经 get_downlink 路由（SSE 连接在→直推；否则回落 bridge paho）。
         # dispatch_command 同步非阻塞（paho 入队 / SSE put_nowait），不是数据库调用

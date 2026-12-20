@@ -12,7 +12,7 @@ import time
 from fastapi import APIRouter, Depends, Request
 
 from .deps import current_user
-from ..models.version import count_outdated
+from ..models.version import VersionUtil
 
 # 会话鉴权在 router 级收口（QR-S2）：新增端点默认受保护
 router = APIRouter(prefix="/api/system", dependencies=[Depends(current_user)])
@@ -49,7 +49,7 @@ async def stats(request: Request):
         "commands": counts["commands"],
         "storage": counts["storage"],
         "agent_latest_ver": latest_ver,
-        "agents_outdated": count_outdated(versions, latest_ver),
+        "agents_outdated": VersionUtil.count_outdated(versions, latest_ver),
         "updates": {
             "in_flight": updates.get("pending", 0) + updates.get("queued", 0),
             "done": updates.get("done", 0),

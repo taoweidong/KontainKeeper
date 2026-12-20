@@ -12,7 +12,7 @@ connect 注册、ping 循环 touch 续活、finally disconnect；_janitor 周期
 import asyncio
 import time
 
-from .downlink import cmd_payload, flush_queued
+from .downlink import RoutingDownlink
 
 
 class SseHub:
@@ -74,5 +74,5 @@ class SseHub:
         骨架收口在 downlink.flush_queued（QR1128-S11）：先转 sent 刷计时再推，
         与 status online 触发点共用同一份「先 mark 后推」语义。
         """
-        return await flush_queued(
-            host, store, lambda r: self.push_command(host, cmd_payload(r)))
+        return await RoutingDownlink.flush_queued(
+            host, store, lambda r: self.push_command(host, RoutingDownlink.cmd_payload(r)))

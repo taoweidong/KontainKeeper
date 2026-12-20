@@ -10,7 +10,7 @@ from .deps import CurrentUser, HostFilters, current_user
 from ..models.helpers import clamp, offset_or_none
 from ..models.store import DISK_ALERT_PCT
 from ..models.tables import ONLINE_GRACE
-from ..models.version import version_lt
+from ..models.version import VersionUtil
 
 # 会话鉴权在 router 级收口（QR-S2）：新增端点默认受保护，不再依赖人工逐行调用
 router = APIRouter(prefix="/api", dependencies=[Depends(current_user)])
@@ -109,7 +109,7 @@ def _container_summary(row, online_set, now, latest_ver=""):
 
 def _outdated(agent_ver, latest_ver):
     """未上传过任何版本时恒 False：此时「落后」无从定义，不是「全都落后」。"""
-    return bool(latest_ver) and version_lt(agent_ver or "", latest_ver)
+    return bool(latest_ver) and VersionUtil.version_lt(agent_ver or "", latest_ver)
 
 
 @router.get("/containers")

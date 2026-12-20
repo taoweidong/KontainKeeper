@@ -17,7 +17,7 @@ import json
 
 import pytest
 
-from kk_server.services.security import is_blacklisted
+from kk_server.services.security import CommandBlacklist
 
 from test_controlled_upgrade import bridge_app  # noqa: F401
 
@@ -51,15 +51,15 @@ BENIGN_FORMS = [
 def test_wrapper_bypass_blocked_in_both_forms(argv):
     """QR1120-S18：env/sudo/timeout 等 wrapper 的附属 token 不是程序名，
     跳过后必须命中其后的黑名单词——argv 数组与 shell 单串两种形态都拦。"""
-    assert is_blacklisted(argv, []) is True
-    assert is_blacklisted(" ".join(argv), [], use_shell=True) is True
+    assert CommandBlacklist.is_blacklisted(argv, []) is True
+    assert CommandBlacklist.is_blacklisted(" ".join(argv), [], use_shell=True) is True
 
 
 @pytest.mark.parametrize("argv", BENIGN_FORMS)
 def test_wrapper_benign_not_false_positive(argv):
     """QR1120-S18：加固只修解析、不新增黑名单词——正当包装用法照常放行。"""
-    assert is_blacklisted(argv, []) is False, argv
-    assert is_blacklisted(" ".join(argv), [], use_shell=True) is False, argv
+    assert CommandBlacklist.is_blacklisted(argv, []) is False, argv
+    assert CommandBlacklist.is_blacklisted(" ".join(argv), [], use_shell=True) is False, argv
 
 
 @pytest.mark.parametrize("argv", [
