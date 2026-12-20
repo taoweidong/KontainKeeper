@@ -944,9 +944,17 @@
 
 .kk-screen .kk-id__actions {
   display: flex;
-  flex-wrap: wrap;
+
+  /* 单行四按钮（放大 / 详情页 / 趋势页 / 取消选中）：268px 栏宽按 12px 内边距会换行，
+     这里收窄到 8px（间距刻度内）+ 禁止换行，总宽约 252px 留有余量 */
+  flex-wrap: nowrap;
   gap: var(--sc-sp-4);
   margin-top: auto;
+
+  > .kk-btn {
+    flex: 0 0 auto;
+    padding: 0 var(--sc-sp-8);
+  }
 }
 
 .kk-screen .kk-facts {
