@@ -104,6 +104,8 @@ end note
 
 ```
 pyproject.toml           UV 工作区虚拟根（package=false，members=[server, agent]）
+Jenkinsfile              CI/CD 流水线（见 docs/ci-jenkins.md）
+AGENTS.md                工程约束与 AI 协作红线
 agent/                   kk-agent 客户端（独立 UV 项目，编译为单文件二进制）
   src/kk_agent/          Agent 源码：transport(MQTT)/collector(psutil)/executor/updater
   tests/                 Agent 单元测试
@@ -132,6 +134,7 @@ docs/                    文档中心（README.md 为唯一入口；现行指南
 | 文档总入口（按角色/目标导航） | [docs/README.md](docs/README.md) |
 | 开发环境搭建与本地运行 | [docs/development.md](docs/development.md) |
 | 框架设计总览 / 详细设计 | [docs/architecture.md](docs/architecture.md) · [docs/design.md](docs/design.md) |
+| 传输 redesign（Phase 0 服务端已实施，Phase 1–3 未实施） | [docs/design-transport.md](docs/design-transport.md) |
 | 二次开发步骤 / 架构约束索引 | [docs/developer-guide.md](docs/developer-guide.md) · [docs/constraints.md](docs/constraints.md) |
 | 使用手册（Web 界面、Agent/服务端配置、REST API、排障） | [docs/manual.md](docs/manual.md) |
 | 生产部署（compose、离线、TLS、Agent 镜像） | [docs/deployment.md](docs/deployment.md) |

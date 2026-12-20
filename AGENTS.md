@@ -132,7 +132,16 @@ pnpm typecheck && pnpm test
 
 ## 背景阅读
 
-改协议、Agent 资源策略或部署方式前先读 `docs/design.md`（总体设计）与 `proto/messages.md`（v4 MQTT 主题与帧格式，§3.1.1 是兼容窗口与 v4 字段的契约）；文档总入口在 `docs/README.md`，历史评审/路线图等冻结在 `docs/archive/`；生产部署流程在 `docs/deployment.md`，开发环境搭建在 `docs/development.md`，CI/CD 流水线在 `docs/ci-jenkins.md`。
+改协议、Agent 资源策略或部署方式前先读 `docs/design.md`（总体设计）与 `proto/messages.md`（v4 MQTT 主题与帧格式，§3.1.1 是兼容窗口与 v4 字段的契约）。
+
+现行文档（唯一事实源，统一从 `docs/README.md` 进入）：
+
+- 架构：`docs/architecture.md`（总览） / `docs/design.md`（详设） / `docs/design-transport.md`（HTTP/SSE redesign；Phase 0 服务端已实施，Phase 1–3 未实施）
+- 开发：`docs/development.md`（环境搭建） / `docs/developer-guide.md`（二次开发） / `docs/constraints.md`（红线索引） / `docs/manual.md`（使用与配置参考）
+- 交付：`docs/deployment.md`（生产部署） / `docs/ci-jenkins.md`（CI/CD） / `docs/e2e-real-env.md`（真环境 E2E）
+- 历史评审、路线图与专项分析冻结在 `docs/archive/`（见 `docs/archive/README.md`），不作为行为依据。
+
+文档与代码冲突时，以代码与 `git` 历史为准；约束原文以本文件为准。
 
 ## 约定
 
