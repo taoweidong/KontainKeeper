@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { pctText } from "@/utils/kk";
-import { capText, procRows, type ProcRow } from "../utils/aggregate";
+import { capText, dash, procRows, type ProcRow } from "../utils/aggregate";
 
 /** 进程块：采集器给的 CPU 占用前 N 名（procs_top，已按 CPU 降序）。 */
 const props = withDefaults(
@@ -35,7 +35,7 @@ const titleOf = (p: ProcRow) =>
       :title="titleOf(p)"
     >
       <span class="kk-proc__name">{{ p.name }}</span>
-      <span class="kk-proc__num">{{ pctText(p.cpu) }}</span>
+      <span class="kk-proc__num">{{ dash(pctText(p.cpu)) }}</span>
       <span class="kk-proc__num">{{ capText(p.memMb) }}</span>
     </div>
   </div>

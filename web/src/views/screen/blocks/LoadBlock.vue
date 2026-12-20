@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { numText } from "@/utils/kk";
-import { METRIC_BINS, binIndex, loadView } from "../utils/aggregate";
+import { METRIC_BINS, binIndex, dash, loadView } from "../utils/aggregate";
 import { LEVEL_COLORS } from "../utils/theme";
 
 /** 负载块：1 / 5 / 15 分钟负载三值、相对核数的负载率、每核使用率热力条。
@@ -36,7 +36,7 @@ const MINUTES = [1, 5, 15];
     <div class="kk-load__vals">
       <span v-for="(v, i) in loads" :key="i" class="kk-load__v">
         <b :class="{ 'kk-load__b--over': i === 0 && over }">
-          {{ numText(v, 2) }}
+          {{ dash(numText(v, 2)) }}
         </b>
         <i>{{ MINUTES[i] }} 分</i>
       </span>
@@ -49,7 +49,7 @@ const MINUTES = [1, 5, 15];
           :style="{ width: `${ratioPct}%` }"
         />
       </span>
-      <b class="kk-load__r">{{ numText(view.ratio, 2) }}</b>
+      <b class="kk-load__r">{{ dash(numText(view.ratio, 2)) }}</b>
     </div>
     <div v-if="view.perCore.length" class="kk-cores">
       <i

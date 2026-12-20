@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref } from "vue";
+import { computed, onBeforeUnmount, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { useEventListener, useFullscreen, useNow } from "@vueuse/core";
 import { ageText, syncReadout } from "@/utils/kk";
@@ -14,6 +14,7 @@ import {
 import { useScreenFocus } from "./utils/focus";
 import { useScreenData } from "./utils/hook";
 import { useScreenScale } from "./utils/scale";
+import type { HostView } from "./utils/state";
 import FleetTrend from "./components/FleetTrend.vue";
 import GroupResources from "./components/GroupResources.vue";
 import HostBand from "./components/HostBand.vue";
@@ -65,14 +66,36 @@ const { expanded, autoRotate, select, clearSelect, expand, collapse } =
   useScreenFocus(selectedPod, onlinePods);
 
 const { scale, box } = useScreenScale();
-// 各图表实例按舞台缩放倍数出图（4K 放大后不发虚），经 provide 下发
-provide(SCREEN_SCALE, scale);
+// 图表实例按舞台缩放倍数出图（4K 放大后不发虚），经 provide 下发。
+// 缩放倍数做 150ms 防抖：拖窗口时 scale 每帧都变，每变一次 9 个 ECharts 实例
+// 都要 dispose + 重建；舞台 CSS 的 transform 仍逐帧跟手，图表在停下来后重建一次。
+const chartScale = ref(scale.value);
+let scaleTimer: ReturnType<typeof setTimeout> | undefined;
+watch(scale, s => {
+  clearTimeout(scaleTimer);
+  scaleTimer = setTimeout(() => (chartScale.value = s), 150);
+});
+onBeforeUnmount(() => clearTimeout(scaleTimer));
+provide(SCREEN_SCALE, chartScale);
 
 const kpi = computed(() => kpiItems(fleetKpi(hostList.value, stats.value)));
 const levels = computed(() => fleetLevels(hosts.value));
 
+// 横带与大图共用的一组 prop（HostView），两处各写 8 个绑定是重复
+const hostView = computed<HostView>(() => ({
+  pod: selectedPod.value ?? "",
+  detail: detail.value,
+  detailRead: detailRead.value,
+  detailError: detailError.value,
+  detailFailed: detailFailed.value,
+  metrics: metrics.value,
+  metricsRead: metricsRead.value,
+  metricsFailed: metricsFailed.value
+}));
+
 // ---- 头部 ----
-const now = useNow();
+// 时钟 500ms 一跳：useNow 默认按动画帧更新，头部一秒要重算 60 次日期格式
+const now = useNow({ interval: 500 });
 // 格式化器建一次逐帧复用（FE-16：不在 computed 里每秒新建 Intl）
 const dateFmt = new Intl.DateTimeFormat("zh-CN", {
   year: "numeric",
@@ -162,14 +185,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
       >
         <HostStage
           v-if="expanded && selectedPod"
-          :pod="selectedPod"
-          :detail="detail"
-          :detail-read="detailRead"
-          :detail-error="detailError"
-          :detail-failed="detailFailed"
-          :metrics="metrics"
-          :metrics-read="metricsRead"
-          :metrics-failed="metricsFailed"
+          v-bind="hostView"
           @collapse="collapse"
         />
         <template v-else>
@@ -181,7 +197,11 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
               :stats-read="statsRead"
               :samples="samples"
             />
-            <ResourceHistograms :rows="hosts" :read="hostsRead" />
+            <ResourceHistograms
+              :rows="hosts"
+              :read="hostsRead"
+              :failed="pollFailed"
+            />
           </aside>
 
           <ResourceWall
@@ -189,6 +209,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
             v-model:status="status"
             :rows="hosts"
             :read="hostsRead"
+            :failed="pollFailed"
             :group="group"
             :selected-pod="selectedPod"
             @select="select"
@@ -199,12 +220,14 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
             <ResourceRank
               :rows="hosts"
               :read="hostsRead"
+              :failed="pollFailed"
               :selected-pod="selectedPod"
               @select="select"
             />
             <GroupResources
               :rows="hosts"
               :read="hostsRead"
+              :failed="pollFailed"
               :group="group"
               @filter="g => (group = g)"
             />
@@ -217,14 +240,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
              同一组摘要纯属重复，留给机队趋势 -->
         <HostBand
           v-if="selectedPod && !expanded"
-          :pod="selectedPod"
-          :detail="detail"
-          :detail-read="detailRead"
-          :detail-error="detailError"
-          :detail-failed="detailFailed"
-          :metrics="metrics"
-          :metrics-read="metricsRead"
-          :metrics-failed="metricsFailed"
+          v-bind="hostView"
           @expand="expand"
           @clear="clearSelect"
         />
@@ -232,6 +248,7 @@ useEventListener(window, "keydown", (e: KeyboardEvent) => {
           v-else
           :samples="samples"
           :read="hostsRead"
+          :failed="pollFailed"
           :focused="expanded ? selectedPod : null"
         />
       </footer>

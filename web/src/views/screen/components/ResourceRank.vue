@@ -9,6 +9,7 @@ import {
   wallTitle,
   type WallMetric
 } from "../utils/aggregate";
+import { blankText } from "../utils/state";
 import ScreenPanel from "./ScreenPanel.vue";
 
 /** 资源热点：当前维度用量最高的 10 台在线主机，点击选中该主机。
@@ -16,6 +17,7 @@ import ScreenPanel from "./ScreenPanel.vue";
 const props = defineProps<{
   rows: HostSummary[];
   read: boolean;
+  failed?: boolean;
   selectedPod: string | null;
 }>();
 
@@ -37,13 +39,14 @@ const titleOf = (pod: string) => {
 <template>
   <ScreenPanel title="资源热点">
     <template #extra>
-      <div class="kk-chips">
+      <div class="kk-chips" role="group" aria-label="指标维度">
         <button
           v-for="m in WALL_METRICS"
           :key="m"
           type="button"
           class="kk-chip"
           :class="{ 'kk-chip--on': m === metric }"
+          :aria-pressed="m === metric"
           @click="metric = m"
         >
           {{ METRIC_TEXT[m] }}
@@ -51,7 +54,9 @@ const titleOf = (pod: string) => {
       </div>
     </template>
 
-    <div v-if="!read" class="kk-blank">没读到（主机接口不可达）</div>
+    <div v-if="!read" class="kk-blank">
+      {{ blankText(read, failed ?? false) }}
+    </div>
     <div v-else-if="!list.length" class="kk-blank">
       没有在线主机上报这项指标
     </div>

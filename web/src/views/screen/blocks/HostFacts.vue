@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import type { HostDetail } from "@/api/containers";
 import { HOST_TYPE_LABEL, durText } from "@/utils/kk";
-import { UNKNOWN_TYPE, groupName, sumNet } from "../utils/aggregate";
+import { UNKNOWN_TYPE, dash, groupName, sumNet } from "../utils/aggregate";
 
 /** 选中主机的基本信息：类型 / 分组 / IP / 系统与内核 / Agent 版本 / 运行时长 / 网络。
  *  横带里竖排成表，大图里并成标题行的一行（bar）。没读到的项一律「—」；
@@ -39,7 +39,7 @@ const items = computed(() => {
     { k: "Agent", v: props.detail?.agent_ver || "—" },
     {
       k: "运行",
-      v: props.detail ? durText(m.value.uptime_sec) : "—"
+      v: props.detail ? dash(durText(m.value.uptime_sec)) : "—"
     },
     { k: "网络", v: `下行 ${rate(net.recvMb)} 上行 ${rate(net.sentMb)}` }
   ];

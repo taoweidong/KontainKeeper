@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import type { HostDetail, MetricsResult } from "@/api/containers";
-import { ageText } from "@/utils/kk";
 import { hostMem } from "../utils/aggregate";
-import { hostDot, hostStateLabel } from "../utils/state";
+import { hostNote, type HostView } from "../utils/state";
 import DiskBars from "../blocks/DiskBars.vue";
 import HostFacts from "../blocks/HostFacts.vue";
+import HostStateLine from "../blocks/HostStateLine.vue";
 import LoadBlock from "../blocks/LoadBlock.vue";
 import MemGauge from "../blocks/MemGauge.vue";
 import ProcTop from "../blocks/ProcTop.vue";
@@ -17,31 +16,15 @@ import ScreenPanel from "./ScreenPanel.vue";
  *  并进标题行。只占热力墙那 960 宽时四行排布纵向差 100 多像素（仪表环被裁、
  *  每核条整块不见、磁盘进程只露两行，1920 实测），机队上下文由顶部 KPI 带
  *  与底部机队趋势留着。内容块与底部横带共用，只是尺寸更大（各块的 big 形态）。 */
-const props = defineProps<{
-  pod: string;
-  detail: HostDetail | null;
-  detailRead: boolean;
-  detailError: string;
-  detailFailed: boolean;
-  metrics: MetricsResult | null;
-  metricsRead: boolean;
-  metricsFailed: boolean;
-}>();
+const props = defineProps<HostView>();
 
 const emit = defineEmits<{ (e: "collapse"): void }>();
 
 const mem = computed(() => hostMem(props.detail?.metrics));
 const series = computed(() => props.metrics?.series ?? []);
-
-const noteText = computed(() => {
-  if (!props.detailRead) {
-    if (props.detailError === "notfound") return "主机不存在或尚未上报";
-    if (props.detailError === "unreachable") return "没读到（主机接口不可达）";
-    return "加载中…";
-  }
-  if (props.detailFailed) return "刷新失败，显示上一帧";
-  return "";
-});
+/** 标题行只带「读」相关说明（加载中 / 没读到 / 刷新失败）：离线在状态行里
+ *  写着「离线 + 多久前」，再挂一条「以下是…的最后一帧」会把身份栏撑长 */
+const note = computed(() => hostNote(props, false));
 </script>
 
 <template>
@@ -49,23 +32,7 @@ const noteText = computed(() => {
     <template #extra>
       <!-- 身份信息并进标题行：整屏视图的纵向空间留给资源块 -->
       <HostFacts :detail="detail" bar />
-      <span class="kk-id__state">
-        <i class="kk-dot" :class="hostDot(detail)" />
-        <span>{{ hostStateLabel(detail) }}</span>
-        <span v-if="detail" class="kk-blk__hint">
-          {{ ageText(detail.age_sec) }}
-        </span>
-        <span v-if="detail?.agent_outdated" class="kk-flag kk-flag--warn">
-          待升级
-        </span>
-        <span
-          v-if="noteText"
-          class="kk-flag"
-          :class="detailError === 'notfound' ? '' : 'kk-flag--warn'"
-        >
-          {{ noteText }}
-        </span>
-      </span>
+      <HostStateLine :detail="detail" :note="note" note-flag />
       <button
         type="button"
         class="kk-btn kk-btn--primary"
@@ -75,7 +42,7 @@ const noteText = computed(() => {
       </button>
     </template>
 
-    <div v-if="!detailRead" class="kk-blank">{{ noteText }}</div>
+    <div v-if="!detailRead" class="kk-blank">{{ note.text }}</div>
     <div v-else class="kk-stage__grid">
       <div class="kk-stage__cell">
         <MemGauge :view="mem" :limit="detail?.mem_limit ?? null" big />

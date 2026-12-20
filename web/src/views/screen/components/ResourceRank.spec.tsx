@@ -126,8 +126,10 @@ describe("ResourceRank：选中", () => {
 });
 
 describe("ResourceRank：空态", () => {
-  it("没读到与没有在线主机上报分开说", () => {
-    expect(setup({ read: false }).find(".kk-blank").text()).toBe(
+  it("加载中 / 没读到 / 没有在线主机上报 三种空态分开说", () => {
+    // 首帧到达前只能显示加载中：还没失败过就不许说「接口不可达」
+    expect(setup({ read: false }).find(".kk-blank").text()).toBe("加载中…");
+    expect(setup({ read: false, failed: true }).find(".kk-blank").text()).toBe(
       "没读到（主机接口不可达）"
     );
     expect(

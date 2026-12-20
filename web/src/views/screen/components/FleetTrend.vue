@@ -4,6 +4,7 @@ import type { FleetSample } from "../utils/aggregate";
 import { useScreenChart } from "../utils/chart";
 import { SAMPLE_HINT } from "../utils/hook";
 import { buildFleetTrendOption } from "../utils/option";
+import { blankText } from "../utils/state";
 
 /** 底部带（中央不是单机横带时）：机队滚动趋势 + 操作提示。
  *  采样只在大屏运行期间累积（每 10s 一点、最多 60 分钟），刷新后从头采——
@@ -13,6 +14,7 @@ import { buildFleetTrendOption } from "../utils/option";
 const props = defineProps<{
   samples: FleetSample[];
   read: boolean;
+  failed?: boolean;
   focused?: string | null;
 }>();
 
@@ -53,7 +55,9 @@ watch(() => [props.samples, props.read], chart.render, {
         >
         <span v-if="since" class="kk-blk__hint">自 {{ since }} 起采样</span>
       </div>
-      <div v-if="!read" class="kk-blank">没读到（主机接口不可达）</div>
+      <div v-if="!read" class="kk-blank">
+        {{ blankText(read, failed ?? false) }}
+      </div>
       <div v-else-if="!ready" class="kk-blank">
         正在采样，再等一个点就能画出趋势
       </div>

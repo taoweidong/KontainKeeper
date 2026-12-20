@@ -22,6 +22,7 @@ import {
   byGroup,
   byHostType,
   capText,
+  dash,
   diskRows,
   filterHosts,
   fleetKpi,
@@ -263,12 +264,12 @@ describe("wallTitle：格子悬浮文案", () => {
     ]);
   });
 
-  it("离线主机不报「最近心跳」；更新中的离线说「更新中」", () => {
+  it("离线主机不报「最近心跳」；更新中的离线说「更新中」；缺值是长破折号", () => {
     expect(wallTitle(host({ online: false, cpu: null }))).not.toContain("前");
     expect(
       wallTitle(host({ online: false, status_reason: "updating" }))
     ).toContain("更新中");
-    expect(wallTitle(host({ online: false, cpu: null }))).toContain("CPU -");
+    expect(wallTitle(host({ online: false, cpu: null }))).toContain("CPU —");
   });
 });
 
@@ -833,5 +834,31 @@ describe("capText：容量读数自动进位", () => {
 
   it("没读到显「—」", () => {
     expect(capText(null)).toBe("—");
+  });
+});
+
+describe("dash：缺值横线收口", () => {
+  it('把 kk.ts 的空值 "-" 换成长破折号「—」，其余原样', () => {
+    expect(dash("-")).toBe("—");
+    expect(dash("42.3%")).toBe("42.3%");
+    expect(dash("—")).toBe("—");
+    expect(dash("")).toBe("");
+  });
+
+  it("wallTitle 里的缺值也是长破折号（与 capText 同口径）", () => {
+    const title = wallTitle(
+      host({ pod: "n", cpu: null, mem_mb: null, disk_pct: null })
+    );
+    expect(title).toContain("CPU —");
+    expect(title).toContain("磁盘 —");
+    expect(title).toContain("内存已用 —");
+    expect(title).not.toContain("-");
+  });
+
+  it("同一行对象重复取 wallTitle 走缓存，返回同一结果；换行对象会重算", () => {
+    const row = host({ pod: "a", cpu: 42 });
+    const a = wallTitle(row);
+    expect(wallTitle(row)).toBe(a);
+    expect(wallTitle(host({ pod: "a", cpu: 80 }))).not.toBe(a);
   });
 });

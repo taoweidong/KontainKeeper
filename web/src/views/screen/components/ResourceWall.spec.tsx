@@ -194,10 +194,13 @@ describe("ResourceWall：筛选与切换", () => {
 });
 
 describe("ResourceWall：空态与图例", () => {
-  it("三种空态文案分开说", async () => {
+  it("空态文案分开说：加载中 / 接口不可达 / 没有主机 / 筛选为空", async () => {
     const text = async (props: Record<string, unknown>) =>
       (await setup(props)).find(".kk-blank").text();
-    expect(await text({ read: false })).toBe("没读到（主机接口不可达）");
+    expect(await text({ read: false })).toBe("加载中…");
+    expect(await text({ read: false, failed: true })).toBe(
+      "没读到（主机接口不可达）"
+    );
     expect(await text({ rows: [] })).toBe("还没有主机上报");
     expect(await text({ status: "offline", rows: [host("a")] })).toBe(
       "这个筛选下没有主机"
@@ -221,8 +224,67 @@ describe("ResourceWall：空态与图例", () => {
   it("500 台也只渲染 500 格，布局不丢主机", async () => {
     const many = Array.from({ length: 500 }, (_, i) => host(`h${i}`));
     const w = await setup({ rows: many });
-    expect(cells(w)).toHaveLength(500);
+    expect(w.findAll(".kk-wall__cell")).toHaveLength(500);
     expect(w.find(".kk-blank").exists()).toBe(false);
     expect(w.find(".kk-wall__count").text()).toBe("显示 500 台，共 500 台");
+  });
+
+  it("漫游 tabindex：整面墙只有一个 Tab 位（选中格优先，否则第一格）", async () => {
+    const w = await setup();
+    const tabbable = () =>
+      cells(w).filter(c => c.attributes("tabindex") === "0");
+    expect(tabbable()).toHaveLength(1);
+    expect(tabbable()[0].attributes("aria-label")).toBe("a");
+
+    const w2 = await setup({ selectedPod: "c" });
+    const t2 = cells(w2).filter(c => c.attributes("tabindex") === "0");
+    expect(t2).toHaveLength(1);
+    expect(t2[0].attributes("aria-label")).toBe("c");
+  });
+
+  it("方向键在格间移动焦点，两端不绕回", async () => {
+    // 焦点要在文档里才生效：这个用例把组件真挂到 document.body 上
+    const w = mount(ResourceWall, {
+      attachTo: document.body,
+      props: {
+        rows,
+        read: true,
+        metric: "cpu",
+        status: "all",
+        group: null,
+        selectedPod: null
+      }
+    });
+    await nextTick();
+    try {
+      // 5 格、容器 928×492：边长封顶 48 后 5 格排成一行（5 列 × 1 行）
+      const btns = cells(w).map(c => c.element as HTMLButtonElement);
+      btns[0].focus();
+      await w.find(".kk-wall__grid").trigger("keydown", { key: "ArrowRight" });
+      expect(document.activeElement).toBe(btns[1]);
+      await w.find(".kk-wall__grid").trigger("keydown", { key: "ArrowDown" });
+      // 只有一行：向下无处可去，焦点原地不动
+      expect(document.activeElement).toBe(btns[1]);
+      await w.find(".kk-wall__grid").trigger("keydown", { key: "End" });
+      expect(document.activeElement).toBe(btns[4]);
+      await w.find(".kk-wall__grid").trigger("keydown", { key: "ArrowRight" });
+      // 末格向右不绕回第一格
+      expect(document.activeElement).toBe(btns[4]);
+      await w.find(".kk-wall__grid").trigger("keydown", { key: "Home" });
+      expect(document.activeElement).toBe(btns[0]);
+      await w.find(".kk-wall__grid").trigger("keydown", { key: "ArrowLeft" });
+      // 首格向左不绕回末格
+      expect(document.activeElement).toBe(btns[0]);
+    } finally {
+      w.unmount();
+    }
+  });
+
+  it("维度与状态 chip 带 aria-pressed，当前项为 true", async () => {
+    const w = await setup({ metric: "cpu", status: "online" });
+    const on = w.findAll(".kk-chip--on");
+    expect(on.map(c => c.attributes("aria-pressed"))).toEqual(["true", "true"]);
+    const off = w.findAll(".kk-chip").filter(c => !c.classes("kk-chip--on"));
+    expect(off.every(c => c.attributes("aria-pressed") === "false")).toBe(true);
   });
 });

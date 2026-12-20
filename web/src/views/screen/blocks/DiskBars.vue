@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { DISK_ALERT_PCT, fillPct, pctText } from "@/utils/kk";
-import { capText, diskRows } from "../utils/aggregate";
+import { capText, dash, diskRows } from "../utils/aggregate";
 
 /** 磁盘块：各挂载点使用率，最满的在前。≥85%（全站告警口径）的条变红。 */
 const props = withDefaults(
@@ -42,7 +42,7 @@ const isAlert = (pct: number | null) => pct !== null && pct >= DISK_ALERT_PCT;
         class="kk-disk__pct"
         :class="{ 'kk-disk__pct--alert': isAlert(d.pct) }"
       >
-        {{ pctText(d.pct) }}
+        {{ dash(pctText(d.pct)) }}
       </span>
     </div>
     <div v-if="rows.length > max" class="kk-blk__hint">

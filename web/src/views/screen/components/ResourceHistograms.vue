@@ -10,11 +10,16 @@ import {
 } from "../utils/aggregate";
 import { useScreenChart } from "../utils/chart";
 import { buildHistOption } from "../utils/option";
+import { blankText } from "../utils/state";
 import ScreenPanel from "./ScreenPanel.vue";
 
 /** 资源分布：CPU / 内存已用 / 磁盘使用率三张六档直方图，只统计在线主机。
  *  档位边界与热力墙共用 aggregate.METRIC_BINS——同一个值在两处永远同档。 */
-const props = defineProps<{ rows: HostSummary[]; read: boolean }>();
+const props = defineProps<{
+  rows: HostSummary[];
+  read: boolean;
+  failed?: boolean;
+}>();
 
 function useHist(metric: WallMetric) {
   const labels = METRIC_BINS[metric].map(b => b.label);
@@ -48,7 +53,9 @@ const UNIT_HINT: Record<WallMetric, string> = {
     <template #extra>
       <span class="kk-blk__hint">仅在线主机，按档位计台数</span>
     </template>
-    <div v-if="!read" class="kk-blank">没读到（主机接口不可达）</div>
+    <div v-if="!read" class="kk-blank">
+      {{ blankText(read, failed ?? false) }}
+    </div>
     <template v-else>
       <div v-for="(m, i) in WALL_METRICS" :key="m" class="kk-hist">
         <div class="kk-hist__hd">

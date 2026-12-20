@@ -6,9 +6,11 @@ import {
   REST_GROUP,
   byGroup,
   capText,
+  dash,
   intText,
   type GroupRow
 } from "../utils/aggregate";
+import { blankText } from "../utils/state";
 import ScreenPanel from "./ScreenPanel.vue";
 
 /** 分组资源：台数最多的 6 个分组 + 「其他」。CPU 均值条按 0–100% 定标
@@ -18,6 +20,7 @@ import ScreenPanel from "./ScreenPanel.vue";
 const props = defineProps<{
   rows: HostSummary[];
   read: boolean;
+  failed?: boolean;
   group: string | null;
 }>();
 
@@ -32,7 +35,9 @@ function toggle(g: GroupRow) {
 
 <template>
   <ScreenPanel title="分组资源">
-    <div v-if="!read" class="kk-blank">没读到（主机接口不可达）</div>
+    <div v-if="!read" class="kk-blank">
+      {{ blankText(read, failed ?? false) }}
+    </div>
     <div v-else-if="!grps.length" class="kk-blank">还没有主机上报</div>
     <div v-else class="kk-grp">
       <button
@@ -63,7 +68,7 @@ function toggle(g: GroupRow) {
         <span class="kk-bar">
           <i :style="{ width: `${Math.min(100, g.cpuAvg ?? 0)}%` }" />
         </span>
-        <span class="kk-grp__cpu">{{ pctText(g.cpuAvg) }}</span>
+        <span class="kk-grp__cpu">{{ dash(pctText(g.cpuAvg)) }}</span>
         <span class="kk-grp__mem">{{ capText(g.memSumMb) }}</span>
       </button>
       <div class="kk-blk__hint kk-grp__hint">

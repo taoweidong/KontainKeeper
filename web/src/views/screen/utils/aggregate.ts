@@ -165,17 +165,25 @@ export function matrixLayout(
   return { cols, rows: Math.ceil(n / cols), size };
 }
 
-/** 格子悬浮文案：主机名 + 三项指标 + 状态与最近心跳 */
+/** 格子悬浮文案：主机名 + 三项指标 + 状态与最近心跳。
+ *  按行对象缓存：轮询合并后未变化的行保持引用（mergeHostRows），
+ *  500 格每轮只有变化的行会重新格式化（否则每轮 500 次 Intl 格式化）。 */
+const titleCache = new WeakMap<HostSummary, string>();
+
 export function wallTitle(row: HostSummary): string {
+  const hit = titleCache.get(row);
+  if (hit !== undefined) return hit;
   const state = hostStateText(row);
   const age = row.online ? ageText(row.age_sec) : "";
-  return [
+  const text = [
     row.pod,
-    `CPU ${pctText(numOf(row.cpu))}`,
+    `CPU ${dash(pctText(numOf(row.cpu)))}`,
     `内存已用 ${capText(numOf(row.mem_mb))}`,
-    `磁盘 ${pctText(numOf(row.disk_pct))}`,
+    `磁盘 ${dash(pctText(numOf(row.disk_pct)))}`,
     age ? `${state} ${age}` : state
   ].join("\n");
+  titleCache.set(row, text);
+  return text;
 }
 
 // ---- 机队水位与热点 ----
@@ -707,6 +715,11 @@ export function capText(mb: number | null): string {
   if (mb < GB * GB) return `${(mb / GB).toFixed(1)} GB`;
   return `${(mb / (GB * GB)).toFixed(2)} TB`;
 }
+
+/** 缺值统一记「—」（长破折号）：utils/kk 的 numText / pctText / durText 对缺值
+ *  回 "-"（主应用表格口径），大屏这边统一换成长破折号——同一个读者看同一屏，
+ *  不许一行里混着两种横线。 */
+export const dash = (s: string): string => (s === "-" ? "—" : s);
 
 const intFmt = new Intl.NumberFormat("zh-CN");
 
