@@ -92,6 +92,12 @@
   /* 未全屏时铺满左右宽度，高度超出舞台时纵向滚动；全屏保持舞台整屏展示 */
   &--windowed {
     overflow: hidden auto;
+    /* 滚动条槽位恒定占位：舞台缩放由 clientWidth 驱动（utils/scale.ts 的
+       useElementSize），若滚动条随内容高度出现/消失，clientWidth 会跳变一个
+       滚动条宽度，反过来改变 scale 与舞台高度，形成 ResizeObserver 反馈环——
+       实测 462 帧里两档 scale 逐帧抖动（F11 切全屏时视口高度跨过阈值即触发）。
+       stable 始终把槽位算进 clientWidth，反馈环断开，窗口内缩放恒定。 */
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     scrollbar-color: var(--sc-line-dim) transparent;
     scrollbar-width: thin;

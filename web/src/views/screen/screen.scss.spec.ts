@@ -94,6 +94,16 @@ describe("screen.scss 作用域", () => {
     );
   });
 
+  it("窗口态滚动条槽位恒定占位，断开 clientWidth↔scale 的 ResizeObserver 反馈环", () => {
+    // 舞台缩放由 useElementSize 量到的 clientWidth 驱动（utils/scale.ts）。
+    // 若滚动条随内容高度出现/消失，clientWidth 跳变一个滚动条宽度 → scale 变 →
+    // 舞台高度变 → 滚动条再变，逐帧抖动。实测 462 帧两档 scale 反复横跳。
+    // stable 让槽位始终计入 clientWidth，反馈环断开；必须紧跟在 windowed 规则内。
+    const windowed = screenScss.match(/&--windowed\s*\{([\s\S]*?)\n  \}/);
+    expect(windowed).not.toBeNull();
+    expect(windowed![1]).toMatch(/scrollbar-gutter:\s*stable/);
+  });
+
   it("源文件确实读到了（否则下面两条断言平凡成立）", () => {
     expect(screenScss).toContain("--sc-bg:");
     expect(screenSource.length).toBeGreaterThan(10);
